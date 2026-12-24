@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { benchmark } from './bench.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.RCT_DATA_DIR || path.join(os.homedir(), '.rct-node');
@@ -295,8 +296,13 @@ export function parseHostStats(body) {
   const percent = n(body.cpuPercent, 100);
   const load = n(body.load, 1e5);
   const busy = percent !== null ? (percent / 100) * cores : Math.min(load || 0, cores);
-  return { cores, totalMb, freeMb: Math.min(Math.round(n(body.freeMb, 1e9) || 0), totalMb), busyCores: Math.round(busy * 10) / 10 };
+  const name = (v) => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 120);
+  return { model: name(body.model), gpu: name(body.gpu), cores, totalMb, freeMb: Math.min(Math.round(n(body.freeMb, 1e9) || 0), totalMb), busyCores: Math.round(busy * 10) / 10 };
 }
+
+// Measured once per start, in separate processes, before jobs have arrived.
+let bench = null;
+if (process.env.RCT_BENCH !== '0') setTimeout(() => benchmark().then((r) => { bench = r; }).catch(() => {}), 1000);
 
 const freshHost = () => (hostStats && Date.now() - hostStats.at < HOST_STATS_FRESH_MS ? hostStats : null);
 
@@ -354,7 +360,7 @@ const server = http.createServer(async (req, res) => {
     const cfg = readConfig();
     return sendJson(res, 200, {
       config: safePublicConfig(cfg),
-      resources: { ...getResources(cfg), host: freshHost() },
+      resources: { ...getResources(cfg), host: freshHost(), bench },
       subscriptions: getSubscriptions(),
       supervisor: getSupervisorStatus(),
       versions: getVersions(),

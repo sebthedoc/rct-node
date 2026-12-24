@@ -113,6 +113,7 @@
         <div class="metric"><div class="label">Disk</div><div class="value">–</div></div>
         <div class="metric"><div class="label">Load</div><div class="value">–</div></div>
       </div>
+      <p id="benchLine"></p>
       <p id="hostLine"></p>
       <details>
         <summary>Show this computer's own load and memory (optional, nothing to install)</summary>
@@ -213,9 +214,13 @@
         </div>
       `;
 
+      const bench = resources.bench;
+      document.getElementById('benchLine').textContent = bench
+        ? `Measured speed: one core ${bench.single}, all cores ${bench.total} (M loops/s)${bench.gflops ? `, matrix math ${bench.gflops} GFLOPS` : ''}`
+        : 'Measuring speed…';
       const host = resources.host;
       document.getElementById('hostLine').textContent = host
-        ? `This computer: ${host.busyCores} of ${host.cores} cores in use · ${gb(host.freeMb)} of ${gb(host.totalMb)} memory free`
+        ? `This computer${host.model ? ' (' + host.model.replace(/[<>&]/g, '') + ')' : ''}: ${host.busyCores} of ${host.cores} cores in use · ${gb(host.freeMb)} of ${gb(host.totalMb)} memory free`
         : '';
 
       if (!document.getElementById('serverUrl').value) {
