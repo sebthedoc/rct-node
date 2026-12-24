@@ -7,13 +7,14 @@ import { fileURLToPath } from 'node:url';
 const self = fileURLToPath(import.meta.url);
 const SECONDS = Number(process.env.RCT_BENCH_SECONDS || 2);
 
-/** Millions of floating point loop rounds per second, on one core. */
+/** Millions of loop rounds (integer and floating point mixed) per second, on one core. */
 function spin(seconds) {
   const end = Date.now() + seconds * 1000;
   let x = 0;
   let rounds = 0;
   while (Date.now() < end) {
-    for (let i = 1; i <= 100_000; i += 1) x += Math.sqrt(i) / (i + 1);
+    // No division or square root: hyper-threads share the one unit for those.
+    for (let i = 1; i <= 100_000; i += 1) x = x * 0.999999 + (Math.imul(i, 2654435761) >>> 16) * 1.5;
     rounds += 100_000;
   }
   return x > 0 ? rounds / seconds / 1e6 : 0;
