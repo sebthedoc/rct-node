@@ -262,6 +262,14 @@ function getSubscriptions() {
   return providers;
 }
 
+function getSupervisorStatus() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agent', 'supervisor-status.json'), 'utf8'));
+  } catch {
+    return { current: null, previous: null, lastGood: null, badVersionsCount: 0, lastStatus: 'not_started', lastError: '' };
+  }
+}
+
 function sendJson(res, status, data) {
   const body = JSON.stringify(data, null, 2);
   res.writeHead(status, {
@@ -295,6 +303,7 @@ const server = http.createServer(async (req, res) => {
       config: safePublicConfig(cfg),
       resources: getResources(cfg),
       subscriptions: getSubscriptions(),
+      supervisor: getSupervisorStatus(),
     });
   }
 

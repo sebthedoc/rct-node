@@ -37,6 +37,13 @@ fi
 # Keep tokens out of inherited child environments.
 unset RCT_AGENT_TOKEN RCT_JOIN_TOKEN || true
 
+echo "[rct-node] Starting immutable A/B agent supervisor"
+node /app/supervisor/supervisor.mjs &
+SUP_PID=$!
+trap 'kill "$SUP_PID" 2>/dev/null || true' EXIT TERM INT
+
 echo "[rct-node] Starting local config UI on port ${RCT_CONFIG_PORT:-4190}"
 echo "[rct-node] Open http://localhost:${RCT_CONFIG_PORT:-4190} in your browser to configure."
-exec node /app/config-ui/server.mjs
+node /app/config-ui/server.mjs &
+UI_PID=$!
+wait -n "$SUP_PID" "$UI_PID"

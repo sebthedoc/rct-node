@@ -14,11 +14,12 @@ RUN npm install -g @anthropic-ai/claude-code @openai/codex opencode-ai \
 
 # Fixed non-root UID/GID (1000:1000) so the container never runs as root.
 # If UID 1000 already exists in the base image (node), reuse it cleanly.
-RUN mkdir -p /data /workspace /app/config-ui \
+RUN mkdir -p /data /workspace /app/config-ui /app/supervisor \
     && chown -R 1000:1000 /data /workspace /app
 
 WORKDIR /app
 COPY --chown=1000:1000 config-ui/ /app/config-ui/
+COPY --chown=1000:1000 supervisor/ /app/supervisor/
 COPY --chown=1000:1000 docker/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 

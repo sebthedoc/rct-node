@@ -148,13 +148,28 @@
       </p>
       <div id="subs"></div>
     </div>
+
+    <div class="card">
+      <h2>Agenttipäivitys (A/B-slotit) <span id="supBadge" class="badge">…</span></h2>
+      <p id="supInfo">Päivittäjä on read-only-imagessa; vain agentti päivittyy slotteihin automaattisella rollbackilla.</p>
+    </div>
   </div>
 
   <script>
     async function load() {
       const res = await fetch('/api/status');
       const data = await res.json();
-      const { config, resources, subscriptions } = data;
+      const { config, resources, subscriptions, supervisor } = data;
+      if (supervisor) {
+        const sb = document.getElementById('supBadge');
+        sb.textContent = supervisor.lastStatus || 'idle';
+        sb.className = 'badge ' + (supervisor.lastStatus === 'healthy' ? 'ok' : (supervisor.lastStatus === 'rolled_back' ? 'warn' : ''));
+        document.getElementById('supInfo').textContent =
+          `Nykyinen: ${supervisor.current ? supervisor.current.slice(0, 12) : 'ei vielä'} · ` +
+          `Edellinen: ${supervisor.previous ? supervisor.previous.slice(0, 12) : '–'} · ` +
+          `Hylättyjä versioita: ${supervisor.badVersionsCount || 0}` +
+          (supervisor.lastError ? ` · Virhe: ${supervisor.lastError}` : '');
+      }
 
       document.getElementById('modeBadge').textContent =
         resources.mode === 'unlimited' ? 'Rajoittamaton' : 'Rajoitettu';
