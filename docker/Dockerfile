@@ -34,6 +34,9 @@ RUN chmod +x /app/entrypoint.sh
 
 USER 1000:1000
 
+ARG RCT_VERSION=""
+ENV RCT_IMAGE_VERSION=$RCT_VERSION
+
 ENV HOME=/data \
     RCT_DATA_DIR=/data \
     RCT_WORKSPACE=/workspace \

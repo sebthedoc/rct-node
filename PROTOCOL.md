@@ -12,7 +12,7 @@
 
 ## 2. After approval
 
-The node secret opens `GET /api/swarm/agent-bundle/version`, `GET /api/swarm/agent-bundle` and the agent WebSocket `/agent/ws` under the node's own id. Nothing else, and the relay sends the node no requests.
+The node secret opens `GET /api/swarm/agent-bundle/version`, `GET /api/swarm/agent-bundle` and the agent WebSocket `/agent/ws` under the node's own id. The relay sends the node only `swarm.run` (`{ jobId, command, timeoutMs }`, output streamed back) and `swarm.cancel`; the node refuses every other request.
 
 ## 3. What Remote Unlimited can do with this data
 

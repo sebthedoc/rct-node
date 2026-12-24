@@ -182,10 +182,10 @@ export async function checkIn(cfg, identity, info) {
   return out.status;
 }
 
-async function localInfo() {
+async function localInfo(agent) {
   try {
     const res = await fetch(UI_URL, { signal: AbortSignal.timeout(5_000) });
-    const { config, resources, subscriptions } = await res.json();
+    const { config, resources, subscriptions, versions } = await res.json();
     return {
       label: config.label,
       hostname: resources.hostname,
@@ -193,6 +193,7 @@ async function localInfo() {
       arch: resources.arch,
       resources,
       subscriptions,
+      versions: { ...versions, agent: agent || '' },
     };
   } catch {
     return {};
@@ -315,7 +316,7 @@ function runLoop() {
     try {
       const cfg = readConfig();
       if (!cfg.serverUrl) return;
-      state.enrollment = await checkIn(cfg, identity, await localInfo());
+      state.enrollment = await checkIn(cfg, identity, await localInfo(state.current));
       state.lastError = '';
       if (state.enrollment !== 'approved') {
         await stopChild();

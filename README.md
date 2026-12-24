@@ -46,7 +46,7 @@ Open **http://localhost:4190**. While the package is private, run `docker login 
 2. Start the node with `-e RCT_JOIN_TOKEN=rctswarm_...`, or paste the token on http://localhost:4190.
 3. The node makes its own id and secret and shows a short code. It stays **pending** until the owner approves it by hand.
 
-Before approval the node gets nothing. After approval it downloads the agent and connects, but the relay sends it no work or credentials.
+Before approval the node gets nothing. After approval it downloads the agent and connects, and **the relay owner can run shell commands in the container** (see [SECURITY.md](./SECURITY.md)). The relay sends it no project files or credentials.
 
 ## Auditability and security
 

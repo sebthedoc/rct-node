@@ -262,6 +262,22 @@ function getSubscriptions() {
   return providers;
 }
 
+// Asked once: the CLIs live in the image and change only with it.
+let cliVersions = null;
+function getVersions() {
+  if (!cliVersions) {
+    cliVersions = {};
+    for (const bin of ['claude', 'codex', 'opencode', 'agy']) {
+      try {
+        const out = execFileSync(bin, ['--version'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+        const version = out.match(/\d+\.\d+[\w.-]*/)?.[0];
+        if (version) cliVersions[bin] = version;
+      } catch { /* not installed */ }
+    }
+  }
+  return { image: process.env.RCT_IMAGE_VERSION || '', node: process.versions.node, clis: cliVersions };
+}
+
 function getSupervisorStatus() {
   try {
     return JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agent', 'supervisor-status.json'), 'utf8'));
@@ -319,6 +335,7 @@ const server = http.createServer(async (req, res) => {
       resources: getResources(cfg),
       subscriptions: getSubscriptions(),
       supervisor: getSupervisorStatus(),
+      versions: getVersions(),
     });
   }
 
