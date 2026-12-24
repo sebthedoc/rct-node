@@ -1,3 +1,10 @@
+# node-pty has no Linux prebuild: compile it here so the node image needs no compiler.
+FROM node:22-bookworm-slim AS agentdeps
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app/agent-deps
+COPY agent-deps/package.json ./
+RUN npm install --omit=dev --no-audit --no-fund
+
 FROM node:22-bookworm-slim
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -19,8 +26,7 @@ RUN mkdir -p /data /workspace /app/config-ui /app/supervisor \
 
 WORKDIR /app
 # The agent's packages, baked in: the downloaded bundle carries only source.
-COPY agent-deps/package.json /app/agent-deps/
-RUN cd /app/agent-deps && npm install --omit=dev --no-audit --no-fund
+COPY --from=agentdeps /app/agent-deps /app/agent-deps
 COPY --chown=1000:1000 config-ui/ /app/config-ui/
 COPY --chown=1000:1000 supervisor/ /app/supervisor/
 COPY --chown=1000:1000 docker/entrypoint.sh /app/entrypoint.sh
