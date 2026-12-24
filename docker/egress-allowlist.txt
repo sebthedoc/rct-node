@@ -1,0 +1,14 @@
+# Allowed outbound destinations for rct-node.
+# One domain per line (leading dot matches subdomains).
+# Everything NOT listed here — including ALL LAN addresses (192.168.x.x,
+# 10.x.x.x, 172.16.x.x, 169.254.x.x) and host loopback — is BLOCKED.
+
+# Remote Unlimited relay (required)
+.quantitative.fi
+
+# Optional: AI subscription endpoints (comment out if running compute-only)
+.anthropic.com
+.openai.com
+.chatgpt.com
+.google.com
+.googleapis.com

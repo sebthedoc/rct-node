@@ -6,7 +6,8 @@ Tämän repon periaate on **mahdollisimman pieni ja helposti tarkistettava koodi
 
 - **Ei jaa isäntäkoneen kansioita** (ei `~/Documents`, ei `~/.ssh`, ei selaimen profiileja, ei `/mnt/c`).
 - **Ei käytä host-verkkoa** eikä avaa portteja internetiin (vain `127.0.0.1:4190` paikallista hallintasivua varten).
-- **Ei aja rootina** Docker-kontissa (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` juurijärjestelmä).
+- **Ei aja rootina** Docker-kontissa (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` juurijärjestelmä, `pids_limit: 256`).
+- **Estää kotiverkon Docker Composessa** (`sandbox_internal` on `internal: true`, kaikki ulos menevä liikenne kulkee `egress-proxy`:n ja [`docker/egress-allowlist.txt`](./docker/egress-allowlist.txt):n läpi).
 - **Ei sisällä ulkoisia npm-riippuvuuksia** hallintasivussa (`config-ui/server.mjs` käyttää vain Node.js:n sisäänrakennettuja moduuleja).
 - **Ei vaadi AI-tilauksia** — kone voi jakaa pelkkää laskentatehoa.
 
@@ -14,18 +15,24 @@ Tämän repon periaate on **mahdollisimman pieni ja helposti tarkistettava koodi
 
 | Alusta | Eristysmekanismi | Varmista itse |
 |---|---|---|
-| **Docker** ([`docker/`](./docker/)) | Linux namespaces + cgroups, `cap_drop: ALL`, `no-new-privileges:true`, `read_only: true`, ei bind-mountteja | Katso `docker/docker-compose.yml` |
+| **Docker Compose** ([`docker/`](./docker/)) | `internal: true` verkko + Squid egress allowlist (estää LANin & listaamattomat domainit), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 256`, ei bind-mountteja | Katso `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
 | **macOS** ([`mac/`](./mac/)) | `krunvm` / `libkrun` **microVM** (Applen `Hypervisor.framework`, erillinen kernel, ei `--volume`-vipua) | Katso `mac/start.sh` |
 | **Linux** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, erillinen kernel, ei `--volume`-vipua) | Katso `linux/start.sh` |
 | **Windows** ([`windows/`](./windows/)) | WSL2-VM (Hyper-V), jossa `automount.enabled = false`, `interop.enabled = false`, `appendWindowsPath = false` | Katso `windows/start.ps1` |
 
-## Nopea tarkistus ennen käynnistystä
+## Image-alkuperän tarkistus (Supply chain)
 
-Voit tarkistaa skriptit ja asetukset yhdeltä istumalta:
+GitHub Actions (`.github/workflows/docker-image.yml`) tuottaa jokaiselle julkaistulle GHCR-imagelle **SLSA build provenance -attestaation** ja tulostaa muuttumattoman `@sha256:...`-tiivisteen:
 
 ```bash
-# Tarkista, että missään skriptissä ei jaeta kotikansioita
-grep -rnE "volume|/Users|/home|/mnt/c|network_mode|privileged" docker/ mac/ linux/ windows/ config-ui/
+gh attestation verify oci://ghcr.io/sebthedoc/rct-node:latest --owner sebthedoc
+```
+
+## Nopea tarkistus ennen käynnistystä
+
+```bash
+# Tarkista, että missään skriptissä ei jaeta kotikansioita tai ajeta privileged-tilassa
+grep -rnE "/Users|/home|/mnt/c|network_mode|privileged" docker/ mac/ linux/ windows/ config-ui/
 
 # Tarkista config-ui:n riippuvuudet (vain node:* sisäänrakennetut)
 grep -n "import " config-ui/server.mjs

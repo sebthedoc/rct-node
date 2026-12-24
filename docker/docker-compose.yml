@@ -1,4 +1,8 @@
 services:
+  # ── Main sandboxed compute node ─────────────────────────────────────────────
+  # Attached ONLY to `sandbox_internal` (internal: true): NO direct internet,
+  # NO direct LAN access (192.168.x.x / 10.x.x.x / host loopback are unreachable).
+  # Every outbound request must go through `egress-proxy` and match egress-allowlist.txt.
   rct-node:
     build:
       context: ..
@@ -7,23 +11,22 @@ services:
     container_name: rct-node
     restart: unless-stopped
     user: "1000:1000"
+    depends_on:
+      - egress-proxy
 
-    # ── Sandbox hardening ────────────────────────────────────────────────────
-    # No Linux capabilities, no privilege escalation, read-only root filesystem,
-    # and ZERO host folders mounted.
+    # ── Hard sandbox limits ──────────────────────────────────────────────────
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     read_only: true
+    pids_limit: 256
     tmpfs:
       - /tmp:size=256m,noexec,nosuid
       - /workspace:size=2g,nosuid
 
-    # Only the local config web page is published, and ONLY on localhost (127.0.0.1).
-    # The agent itself dials out over HTTPS/WSS — no inbound ports needed.
-    ports:
-      - "127.0.0.1:${RCT_CONFIG_PORT:-4190}:4190"
+    networks:
+      - sandbox_internal
 
     env_file:
       - path: ../.env
@@ -33,6 +36,9 @@ services:
       - RCT_CONFIG_PORT=4190
       - RCT_DATA_DIR=/data
       - RCT_WORKSPACE=/workspace
+      - HTTP_PROXY=http://egress-proxy:3128
+      - HTTPS_PROXY=http://egress-proxy:3128
+      - NO_PROXY=localhost,127.0.0.1
 
     volumes:
       # Named Docker volume (NOT a host directory) for node config & optional CLI logins.
@@ -42,6 +48,48 @@ services:
     # as much memory and CPU as needed. Uncomment below if you want to cap it:
     # cpus: "4.0"
     # mem_limit: 8g
+
+  # ── Outbound allowlist proxy (blocks LAN & unlisted domains) ───────────────
+  egress-proxy:
+    image: ubuntu/squid:latest
+    container_name: rct-node-egress-proxy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./squid.conf:/etc/squid/squid.conf:ro
+      - ./egress-allowlist.txt:/etc/squid/egress-allowlist.txt:ro
+    networks:
+      - sandbox_internal
+      - egress_out
+
+  # ── Localhost-only UI bridge (keeps rct-node strictly on internal network) ─
+  ui-bridge:
+    image: alpine/socat:latest
+    container_name: rct-node-ui-bridge
+    restart: unless-stopped
+    depends_on:
+      - rct-node
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    command: ["TCP-LISTEN:4190,fork,reuseaddr", "TCP:rct-node:4190"]
+    ports:
+      - "127.0.0.1:${RCT_CONFIG_PORT:-4190}:4190"
+    networks:
+      - sandbox_internal
+      - ui_host
+
+networks:
+  # No gateway to host LAN or internet.
+  sandbox_internal:
+    internal: true
+  # Used ONLY by egress-proxy to reach allowlisted HTTPS domains.
+  egress_out:
+  # Used ONLY by ui-bridge to publish 127.0.0.1:4190 to the user's browser.
+  ui_host:
 
 volumes:
   rct-node-data:
