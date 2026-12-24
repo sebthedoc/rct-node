@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -95,15 +95,21 @@ function readCgroupMemoryLimitMb() {
 const TELEMETRY_INTERVAL_MS = Number(process.env.RCT_TELEMETRY_INTERVAL_MS || 60_000);
 const WORKSPACE_DIR = process.env.RCT_WORKSPACE || '/workspace';
 
+// Nothing slow is ever awaited by a request: a tool that hangs must not take
+// the page, and with it what this node reports about itself, down with it.
+function run(cmd, args, timeout) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { encoding: 'utf8', timeout, killSignal: 'SIGKILL' }, (err, out) => resolve(err ? '' : out));
+  });
+}
+
+const sizes = new Map(); // path → MB, measured in the background
 function readDirSizeMb(targetPath) {
-  try {
-    if (!fs.existsSync(targetPath)) return 0;
-    const out = execFileSync('du', ['-sk', targetPath], { encoding: 'utf8', timeout: 3000 });
+  run('du', ['-sk', targetPath], 30_000).then((out) => {
     const kb = Number(out.trim().split(/\s+/)[0]) || 0;
-    return Math.round((kb / 1024) * 10) / 10;
-  } catch {
-    return 0;
-  }
+    if (kb) sizes.set(targetPath, Math.round((kb / 1024) * 10) / 10);
+  });
+  return sizes.get(targetPath) || 0;
 }
 
 function readDiskStats(targetPath = '/') {
@@ -179,7 +185,7 @@ function getResources(cfg) {
     platform: `${os.platform()} ${os.release()}`,
     arch: os.arch(),
     cpu: {
-      cores: cpus.length,
+      cores: os.availableParallelism(), // respects a container's --cpus
       model: cpus[0]?.model || 'unknown',
       usedPercent: readCpuUsagePercent(),
       loadAvg1m: Math.round(load[0] * 100) / 100,
@@ -262,21 +268,37 @@ function getSubscriptions() {
   return providers;
 }
 
-// Asked once: the CLIs live in the image and change only with it.
-let cliVersions = null;
+// Asked once, in the background: the CLIs live in the image and change only with it.
+const cliVersions = {};
+for (const bin of ['claude', 'codex', 'opencode', 'agy']) {
+  run(bin, ['--version'], 20_000).then((out) => {
+    const version = out.match(/\d+\.\d+[\w.-]*/)?.[0];
+    if (version) cliVersions[bin] = version;
+  });
+}
 function getVersions() {
-  if (!cliVersions) {
-    cliVersions = {};
-    for (const bin of ['claude', 'codex', 'opencode', 'agy']) {
-      try {
-        const out = execFileSync(bin, ['--version'], { encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
-        const version = out.match(/\d+\.\d+[\w.-]*/)?.[0];
-        if (version) cliVersions[bin] = version;
-      } catch { /* not installed */ }
-    }
-  }
   return { image: process.env.RCT_IMAGE_VERSION || '', node: process.versions.node, clis: cliVersions };
 }
+
+// What the HOST computer is doing, sent by the one-line command its owner runs
+// (the container alone sees only its own sandbox or Docker's virtual machine).
+// Numbers only, and only from this computer (isLocalRequest).
+const HOST_STATS_FILE = path.join(DATA_DIR, 'host-stats.json');
+const HOST_STATS_FRESH_MS = 60_000;
+let hostStats = null;
+
+export function parseHostStats(body) {
+  const n = (v, max) => (v !== null && v !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 ? Math.min(Number(v), max) : null);
+  const cores = Math.round(n(body?.cores, 4096) || 0);
+  const totalMb = Math.round(n(body?.totalMb, 1e9) || 0);
+  if (!cores || !totalMb) return null;
+  const percent = n(body.cpuPercent, 100);
+  const load = n(body.load, 1e5);
+  const busy = percent !== null ? (percent / 100) * cores : Math.min(load || 0, cores);
+  return { cores, totalMb, freeMb: Math.min(Math.round(n(body.freeMb, 1e9) || 0), totalMb), busyCores: Math.round(busy * 10) / 10 };
+}
+
+const freshHost = () => (hostStats && Date.now() - hostStats.at < HOST_STATS_FRESH_MS ? hostStats : null);
 
 function getSupervisorStatus() {
   try {
@@ -332,16 +354,32 @@ const server = http.createServer(async (req, res) => {
     const cfg = readConfig();
     return sendJson(res, 200, {
       config: safePublicConfig(cfg),
-      resources: getResources(cfg),
+      resources: { ...getResources(cfg), host: freshHost() },
       subscriptions: getSubscriptions(),
       supervisor: getSupervisorStatus(),
       versions: getVersions(),
     });
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/host-commands') {
+    return sendJson(res, 200, JSON.parse(fs.readFileSync(path.join(__dirname, 'host-commands.json'), 'utf8')));
+  }
+
   if (req.method === 'GET' && url.pathname === '/api/resources') {
     const cfg = readConfig();
     return sendJson(res, 200, getResources(cfg));
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/host-stats') {
+    try {
+      const stats = parseHostStats(JSON.parse((await readBody(req)) || '{}'));
+      if (!stats) return sendJson(res, 400, { ok: false, error: 'cores and totalMb are needed' });
+      hostStats = { ...stats, at: Date.now() };
+      fs.writeFileSync(HOST_STATS_FILE, JSON.stringify(hostStats));
+      return sendJson(res, 200, { ok: true });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
   }
 
   if (req.method === 'POST' && url.pathname === '/api/config') {

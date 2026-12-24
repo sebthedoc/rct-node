@@ -25,8 +25,8 @@ A lightweight, isolated and fully transparent compute node that anyone can run o
 docker run -d --name rct-node --restart unless-stopped \
   --user 1000:1000 \
   --cap-drop=ALL --security-opt no-new-privileges:true \
-  --read-only --pids-limit 256 \
-  --tmpfs /tmp:size=256m,noexec,nosuid --tmpfs /workspace:size=2g,nosuid \
+  --read-only --pids-limit 8192 \
+  --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
   -p 127.0.0.1:4190:4190 \
   -v rct-node-data:/data \
   ghcr.io/sebthedoc/rct-node:latest
@@ -55,3 +55,25 @@ Read [SECURITY.md](./SECURITY.md): it lists everything this repository does, wha
 ## Protocol
 
 See [PROTOCOL.md](./PROTOCOL.md) for the proposal on how CPU, RAM, disk and subscription data reach Remote Unlimited in the `hello` and `pong` messages.
+
+## Show the host computer's load (optional)
+
+The container sees only its own sandbox (with Docker Desktop, only Docker's virtual machine). To show what the computer itself is doing, paste one of these into a terminal on the host and leave it open. Nothing is installed or downloaded. Every 5 seconds it sends cores, load, total and free memory to the node's own page on `localhost`, which passes them to the owner. No new jobs start while the computer is busy. Stop it with Ctrl+C.
+
+**macOS (Terminal)**
+
+```sh
+while sleep 5; do c=$(sysctl -n hw.ncpu); l=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}'); t=$(($(sysctl -n hw.memsize)/1048576)); f=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}'); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"cores\":$c,\"load\":$l,\"totalMb\":$t,\"freeMb\":$f}" http://127.0.0.1:4190/api/host-stats >/dev/null; done
+```
+
+**Linux (terminal)**
+
+```sh
+n(){ awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat; }; p=$(n); while sleep 5; do q=$(n); l=$(echo "$p $q" | awk '{d=$4-$2; printf "%d", d ? 100*($3-$1)/d : 0}'); p=$q; c=$(nproc); t=$(awk '/^MemTotal/{printf "%d", $2/1024}' /proc/meminfo); f=$(awk '/^MemAvailable/{printf "%d", $2/1024}' /proc/meminfo); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"cores\":$c,\"cpuPercent\":$l,\"totalMb\":$t,\"freeMb\":$f}" http://127.0.0.1:4190/api/host-stats >/dev/null; done
+```
+
+**Windows (PowerShell)**
+
+```powershell
+while($true){$o=Get-CimInstance Win32_OperatingSystem;$p=Get-CimInstance Win32_Processor;$b=@{cores=($p|Measure-Object NumberOfLogicalProcessors -Sum).Sum;cpuPercent=($p|Measure-Object LoadPercentage -Average).Average;totalMb=[int]($o.TotalVisibleMemorySize/1024);freeMb=[int]($o.FreePhysicalMemory/1024)}|ConvertTo-Json -Compress;try{Invoke-RestMethod http://127.0.0.1:4190/api/host-stats -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 4|Out-Null}catch{};Start-Sleep 5}
+```

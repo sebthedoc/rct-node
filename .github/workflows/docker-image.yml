@@ -83,8 +83,8 @@ jobs:
           docker run -d --name rct-node --restart unless-stopped \
             --user 1000:1000 \
             --cap-drop=ALL --security-opt no-new-privileges:true \
-            --read-only --pids-limit 256 \
-            --tmpfs /tmp:size=256m,noexec,nosuid --tmpfs /workspace:size=2g,nosuid \
+            --read-only --pids-limit 8192 \
+            --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
             -p 127.0.0.1:4190:4190 \
             -v rct-node-data:/data \
             "${{ steps.meta.outputs.image }}:${{ github.sha }}"

@@ -11,6 +11,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git ripgrep jq procps psmisc \
       python3 python3-pip python3-venv \
+      python3-numpy python3-scipy python3-pandas build-essential \
       tini \
     && rm -rf /var/lib/apt/lists/*
 

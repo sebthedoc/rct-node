@@ -4,7 +4,7 @@
 
 | Container | Role | Network |
 |---|---|---|
-| `rct-node` | The compute node (no root, `cap_drop: ALL`, `read_only`, `pids_limit: 256`, no host mounts) | `sandbox_internal` **only** (`internal: true`) — no direct access to the home network or the internet |
+| `rct-node` | The compute node (no root, `cap_drop: ALL`, `read_only`, `pids_limit: 8192`, no host mounts) | `sandbox_internal` **only** (`internal: true`) — no direct access to the home network or the internet |
 | `egress-proxy` | Transparent Squid allowlist proxy ([`squid.conf`](./squid.conf), [`egress-allowlist.txt`](./egress-allowlist.txt)) | `sandbox_internal` + `egress_out` — blocks all LAN addresses and unlisted domains |
 | `ui-bridge` | Narrow `socat` bridge to the admin page (`127.0.0.1:4190`) | `sandbox_internal` + `ui_host` |
 
@@ -25,8 +25,8 @@ To start only the `rct-node` container without cloning (note: without Compose th
 docker run -d --name rct-node --restart unless-stopped \
   --user 1000:1000 \
   --cap-drop=ALL --security-opt no-new-privileges:true \
-  --read-only --pids-limit 256 \
-  --tmpfs /tmp:size=256m,noexec,nosuid --tmpfs /workspace:size=2g,nosuid \
+  --read-only --pids-limit 8192 \
+  --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
   -p 127.0.0.1:4190:4190 \
   -v rct-node-data:/data \
   ghcr.io/sebthedoc/rct-node:latest

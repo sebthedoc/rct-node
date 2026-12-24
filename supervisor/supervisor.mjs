@@ -9,6 +9,7 @@
 //   state.json             { current, previous, lastGood, badVersions, ... }
 //   supervisor-status.json read-only snapshot for config-ui
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -29,6 +30,22 @@ const UI_URL = `http://127.0.0.1:${process.env.RCT_CONFIG_PORT || 4190}/api/stat
 // The agent's npm packages live in the read-only image; the bundle has none.
 const AGENT_DEPS = process.env.RCT_AGENT_DEPS || '/app/agent-deps/node_modules';
 const IDENTITY_FILE = path.join(DATA_DIR, 'identity.json');
+
+/** A node that is no longer approved runs nothing of ours: kill every job's process group. */
+export function killJobs(workspace = process.env.RCT_WORKSPACE || '/workspace') {
+  let ids = [];
+  try { ids = fs.readdirSync(path.join(workspace, 'jobs')); } catch { return; }
+  for (const id of ids) {
+    const dir = path.join(workspace, 'jobs', id);
+    try {
+      if (!fs.existsSync(path.join(dir, 'exit'))) {
+        const { pid } = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+        if (pid > 1) process.kill(-pid, 'SIGKILL');
+      }
+    } catch { /* already gone */ }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 /** This node's own id and secret, made on first start and kept in the data volume. */
 export function loadIdentity(file = IDENTITY_FILE) {
@@ -182,21 +199,37 @@ export async function checkIn(cfg, identity, info) {
   return out.status;
 }
 
+/** What is known without asking anybody: never send the owner an empty card. */
+export function basicInfo(agent) {
+  const totalMb = Math.round(os.totalmem() / 1048576);
+  const freeMb = Math.round(os.freemem() / 1048576);
+  return {
+    hostname: os.hostname(),
+    platform: `${os.platform()} ${os.release()}`,
+    arch: os.arch(),
+    resources: {
+      cpu: { cores: os.availableParallelism(), model: os.cpus()[0]?.model || '', loadAvg1m: os.loadavg()[0] },
+      memory: { totalMb, freeMb, usedMb: totalMb - freeMb },
+    },
+    versions: { image: process.env.RCT_IMAGE_VERSION || '', node: process.versions.node, agent: agent || '' },
+  };
+}
+
 async function localInfo(agent) {
+  const basic = basicInfo(agent);
   try {
-    const res = await fetch(UI_URL, { signal: AbortSignal.timeout(5_000) });
+    const res = await fetch(UI_URL, { signal: AbortSignal.timeout(10_000) });
     const { config, resources, subscriptions, versions } = await res.json();
     return {
+      ...basic,
       label: config.label,
-      hostname: resources.hostname,
-      platform: resources.platform,
-      arch: resources.arch,
       resources,
       subscriptions,
       versions: { ...versions, agent: agent || '' },
     };
-  } catch {
-    return {};
+  } catch (err) {
+    console.warn(`[supervisor] Sending basic facts only, the local page did not answer: ${err.message}`);
+    return { ...basic, label: readConfig().label || basic.hostname };
   }
 }
 
@@ -320,6 +353,7 @@ function runLoop() {
       state.lastError = '';
       if (state.enrollment !== 'approved') {
         await stopChild();
+        killJobs();
         state.lastStatus = state.enrollment === 'rejected' ? 'rejected' : 'waiting_for_approval';
         lastBundleCheck = 0;
         return;

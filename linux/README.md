@@ -23,7 +23,7 @@ You can run the same image with **rootless Podman**, without a daemon:
 ```bash
 podman run --rm -it \
   --cap-drop=ALL --security-opt no-new-privileges \
-  --read-only --tmpfs /tmp:size=256m,noexec,nosuid --tmpfs /workspace:size=2g,nosuid \
+  --read-only --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
   -p 127.0.0.1:4190:4190 \
   -v rct-node-data:/data \
   ghcr.io/sebthedoc/rct-node:latest

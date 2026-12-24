@@ -6,7 +6,7 @@ The principle of this repository is **as little code as possible, easy to check*
 
 - **It does not share host directories** (no `~/Documents`, no `~/.ssh`, no browser profiles, no `/mnt/c`).
 - **It does not use the host network** or open ports to the internet (only `127.0.0.1:4190` for the local admin page).
-- **It does not run as root** in the Docker container (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` root filesystem, `pids_limit: 256`).
+- **It does not run as root** in the Docker container (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` root filesystem, `pids_limit: 8192`).
 - **It blocks your home network under Docker Compose** (`sandbox_internal` is `internal: true`; all outbound traffic goes through `egress-proxy` and [`docker/egress-allowlist.txt`](./docker/egress-allowlist.txt)).
 - **It has no external npm dependencies** in the admin page (`config-ui/server.mjs` uses only Node.js built-in modules).
 - **It does not require AI subscriptions** — a machine can share compute alone.
@@ -33,7 +33,7 @@ The node also runs whatever agent the relay ships.
 
 | Platform | Isolation | Check it yourself |
 |---|---|---|
-| **Docker Compose** ([`docker/`](./docker/)) | `internal: true` network + Squid egress allowlist (blocks the LAN and unlisted domains), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 256`, no bind mounts | Read `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
+| **Docker Compose** ([`docker/`](./docker/)) | `internal: true` network + Squid egress allowlist (blocks the LAN and unlisted domains), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 8192`, no bind mounts | Read `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
 | **macOS** ([`mac/`](./mac/)) | `krunvm` / `libkrun` **microVM** (Apple `Hypervisor.framework`, separate kernel, no `--volume` flag) | Read `mac/start.sh` |
 | **Linux** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, separate kernel, no `--volume` flag) | Read `linux/start.sh` |
 | **Windows** ([`windows/`](./windows/)) | WSL2 VM (Hyper-V) with `automount.enabled = false`, `interop.enabled = false`, `appendWindowsPath = false` | Read `windows/start.ps1` |

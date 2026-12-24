@@ -12,7 +12,7 @@
 
 ## 2. After approval
 
-The node secret opens `GET /api/swarm/agent-bundle/version`, `GET /api/swarm/agent-bundle` and the agent WebSocket `/agent/ws` under the node's own id. The relay sends the node only `swarm.run` (`{ jobId, command, timeoutMs }`, output streamed back) and `swarm.cancel`; the node refuses every other request.
+The node secret opens `GET /api/swarm/agent-bundle/version`, `GET /api/swarm/agent-bundle` and the agent WebSocket `/agent/ws` under the node's own id. The relay sends the node only `swarm.start` (`{ jobId, command, timeoutMs }`, 0 = no limit), `swarm.poll` (`{ jobs: [{ jobId, offset }] }` → new output and state), `swarm.cancel` and `swarm.forget`; the node refuses every other request. Jobs are detached and kept on the node's disk until the relay has read them.
 
 ## 3. What Remote Unlimited can do with this data
 

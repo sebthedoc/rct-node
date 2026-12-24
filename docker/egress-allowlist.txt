@@ -6,6 +6,12 @@
 # Remote Unlimited relay (required)
 .quantitative.fi
 
+# Public code and packages that jobs fetch (comment out to refuse)
+.pypi.org
+.pythonhosted.org
+.github.com
+.githubusercontent.com
+
 # Optional: AI subscription endpoints (comment out if running compute-only)
 .anthropic.com
 .openai.com

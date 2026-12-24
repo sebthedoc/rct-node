@@ -20,10 +20,9 @@ services:
     security_opt:
       - no-new-privileges:true
     read_only: true
-    pids_limit: 256
+    pids_limit: 8192
     tmpfs:
       - /tmp:size=256m,noexec,nosuid
-      - /workspace:size=2g,nosuid
 
     networks:
       - sandbox_internal
@@ -46,6 +45,8 @@ services:
     volumes:
       # Named Docker volume (NOT a host directory) for node config & optional CLI logins.
       - rct-node-data:/data
+      # Job files: on disk, so they can be large and long jobs keep their results.
+      - rct-node-work:/workspace
 
     # By default, NO CPU or RAM limits are applied so Remote Unlimited can use
     # as much memory and CPU as needed. Uncomment below if you want to cap it:
@@ -96,3 +97,4 @@ networks:
 
 volumes:
   rct-node-data:
+  rct-node-work:
