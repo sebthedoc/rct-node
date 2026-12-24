@@ -24,7 +24,7 @@ if [ ! -f "$CONFIG_FILE" ] || [ -n "${RCT_JOIN_TOKEN:-}" ]; then
     }
     const cfg = {
       serverUrl: joined?.serverUrl || existing.serverUrl || process.env.RCT_SERVER_URL || "https://remote.quantitative.fi",
-      token: joined?.token || existing.token || (process.env.RCT_AGENT_TOKEN || "").trim(),
+      token: joined?.token || existing.token || "",
       label: joined?.label || existing.label || (process.env.RCT_NODE_LABEL || "").trim(),
       maxCpuPercent: existing.maxCpuPercent ?? null,
       maxRamMb: existing.maxRamMb ?? null,
@@ -35,7 +35,7 @@ if [ ! -f "$CONFIG_FILE" ] || [ -n "${RCT_JOIN_TOKEN:-}" ]; then
 fi
 
 # Keep tokens out of inherited child environments.
-unset RCT_AGENT_TOKEN RCT_JOIN_TOKEN || true
+unset RCT_JOIN_TOKEN || true
 
 echo "[rct-node] Starting immutable A/B agent supervisor"
 node /app/supervisor/supervisor.mjs &

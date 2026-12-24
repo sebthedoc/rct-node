@@ -7,6 +7,7 @@ on:
       - "docker/**"
       - "config-ui/**"
       - "supervisor/**"
+      - "agent-deps/**"
       - ".github/workflows/docker-image.yml"
   workflow_dispatch:
 
@@ -89,4 +90,7 @@ jobs:
           sleep 10
           docker logs rct-node
           curl -fsS http://127.0.0.1:4190/api/status
+          docker exec rct-node sh -c 'cd /app/agent-deps && node -e "require(\"ws\"); require(\"node-pty\")"'
+          # Another web page must not be able to change the settings.
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: text/plain' -d '{}' http://127.0.0.1:4190/api/config)" = 403
           test "$(docker inspect -f '{{.RestartCount}}' rct-node)" = 0

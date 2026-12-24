@@ -18,6 +18,9 @@ RUN mkdir -p /data /workspace /app/config-ui /app/supervisor \
     && chown -R 1000:1000 /data /workspace /app
 
 WORKDIR /app
+# The agent's packages, baked in: the downloaded bundle carries only source.
+COPY agent-deps/package.json /app/agent-deps/
+RUN cd /app/agent-deps && npm install --omit=dev --no-audit --no-fund
 COPY --chown=1000:1000 config-ui/ /app/config-ui/
 COPY --chown=1000:1000 supervisor/ /app/supervisor/
 COPY --chown=1000:1000 docker/entrypoint.sh /app/entrypoint.sh

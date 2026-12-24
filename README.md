@@ -40,6 +40,14 @@ Open **http://localhost:4190**. While the package is private, run `docker login 
 2. Open **http://localhost:4190**.
 3. You see live CPU, RAM, load and disk usage, you can set up the connection and (if you want) sign in to your own AI subscriptions.
 
+## Joining
+
+1. The relay owner creates an invite token on the **Swarm nodes** page and sends it to you. One token works for every machine.
+2. Start the node with `-e RCT_JOIN_TOKEN=rctswarm_...`, or paste the token on http://localhost:4190.
+3. The node makes its own id and secret and shows a short code. It stays **pending** until the owner approves it by hand.
+
+Before approval the node gets nothing. After approval it downloads the agent and connects, but the relay sends it no work or credentials.
+
 ## Auditability and security
 
 Read [SECURITY.md](./SECURITY.md): it lists everything this repository does, what it does **not** do (no shared home directory, no access to SSH keys or the Keychain), and the commands to check that yourself before starting.

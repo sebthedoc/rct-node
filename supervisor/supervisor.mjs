@@ -24,6 +24,22 @@ const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
 const CHECK_INTERVAL_MS = Number(process.env.RCT_UPDATE_CHECK_MS || 5 * 60_000);
 const HEALTH_WINDOW_MS = Number(process.env.RCT_HEALTH_WINDOW_MS || 30_000);
+const CHECKIN_MS = Number(process.env.RCT_CHECKIN_MS || 30_000);
+const UI_URL = `http://127.0.0.1:${process.env.RCT_CONFIG_PORT || 4190}/api/status`;
+// The agent's npm packages live in the read-only image; the bundle has none.
+const AGENT_DEPS = process.env.RCT_AGENT_DEPS || '/app/agent-deps/node_modules';
+const IDENTITY_FILE = path.join(DATA_DIR, 'identity.json');
+
+/** This node's own id and secret, made on first start and kept in the data volume. */
+export function loadIdentity(file = IDENTITY_FILE) {
+  try {
+    const found = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (found.nodeId && found.secret) return found;
+  } catch { /* first start */ }
+  const made = { nodeId: `swarm-${crypto.randomUUID()}`, secret: `rctn_${crypto.randomBytes(32).toString('hex')}` };
+  fs.writeFileSync(file, JSON.stringify(made), { mode: 0o600 });
+  return made;
+}
 
 export function ensureDirs(agentRoot = AGENT_ROOT) {
   fs.mkdirSync(path.join(agentRoot, 'slots'), { recursive: true });
@@ -59,6 +75,8 @@ export function saveState(state, stateFile = STATE_FILE, statusFile = STATUS_FIL
       lastStatus: state.lastStatus,
       lastError: state.lastError || '',
       lastCheckAt: state.lastCheckAt,
+      enrollment: state.enrollment || null,
+      code: state.code || null,
       updatedAt: new Date().toISOString(),
     }, null, 2), { mode: 0o644 });
   }
@@ -149,31 +167,54 @@ function readConfig() {
   }
 }
 
-async function fetchLatestBundle(cfg, state) {
-  if (!cfg.serverUrl || !cfg.token) return null;
-  const metaUrl = `${cfg.serverUrl.replace(/\/+$/, '')}/api/agent-bundle/meta`;
-  const res = await fetch(metaUrl, {
-    headers: { authorization: `Bearer ${cfg.token}` },
+const base = (cfg) => cfg.serverUrl.replace(/\/+$/, '');
+
+/** Tell the relay we are here; it answers pending, approved or rejected. */
+export async function checkIn(cfg, identity, info) {
+  const res = await fetch(`${base(cfg)}/api/swarm/checkin`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${identity.secret}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ nodeId: identity.nodeId, invite: cfg.token || undefined, info }),
     signal: AbortSignal.timeout(15_000),
   });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || `Check-in refused: HTTP ${res.status}`);
+  return out.status;
+}
+
+async function localInfo() {
+  try {
+    const res = await fetch(UI_URL, { signal: AbortSignal.timeout(5_000) });
+    const { config, resources, subscriptions } = await res.json();
+    return {
+      label: config.label,
+      hostname: resources.hostname,
+      platform: resources.platform,
+      arch: resources.arch,
+      resources,
+      subscriptions,
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function fetchLatestBundle(cfg, identity, state) {
+  const get = (route, ms) => fetch(`${base(cfg)}${route}`, {
+    headers: { authorization: `Bearer ${identity.secret}` },
+    signal: AbortSignal.timeout(ms),
+  });
+  const res = await get('/api/swarm/agent-bundle/version', 15_000);
   if (!res.ok) return null;
-  const meta = await res.json();
-  const sha = String(meta.sha256 || '').toLowerCase();
+  const sha = String((await res.json()).sha || '').toLowerCase();
   if (!/^[0-9a-f]{64}$/.test(sha)) return null;
   if (sha === state.current || state.badVersions.includes(sha)) return null;
 
-  const bundleUrl = meta.url
-    ? new URL(meta.url, cfg.serverUrl).toString()
-    : `${cfg.serverUrl.replace(/\/+$/, '')}/api/agent-bundle.tgz`;
-  const tgzRes = await fetch(bundleUrl, {
-    headers: { authorization: `Bearer ${cfg.token}` },
-    signal: AbortSignal.timeout(60_000),
-  });
+  const tgzRes = await get('/api/swarm/agent-bundle', 60_000);
   if (!tgzRes.ok) throw new Error(`Bundle download failed: HTTP ${tgzRes.status}`);
 
   const tmpArchive = path.join(SLOTS_DIR, `${sha}.download.tgz`);
-  const buf = Buffer.from(await tgzRes.arrayBuffer());
-  fs.writeFileSync(tmpArchive, buf);
+  fs.writeFileSync(tmpArchive, Buffer.from(await tgzRes.arrayBuffer()));
   try {
     installBundleArchive(tmpArchive, sha);
     return sha;
@@ -185,7 +226,18 @@ async function fetchLatestBundle(cfg, state) {
 function runLoop() {
   ensureDirs();
   const state = loadState();
+  const identity = loadIdentity();
+  state.code = identity.nodeId.slice(6, 14);
+  state.enrollment = null;
+  try {
+    fs.rmSync(path.join(AGENT_ROOT, 'node_modules'), { force: true });
+    fs.symlinkSync(AGENT_DEPS, path.join(AGENT_ROOT, 'node_modules'), 'dir');
+  } catch (err) {
+    console.warn(`[supervisor] Cannot link the agent packages: ${err.message}`);
+  }
   let child = null;
+  let lastBundleCheck = 0;
+  let busy = false;
   let healthTimer = null;
   let shuttingDown = false;
 
@@ -200,9 +252,9 @@ function runLoop() {
   });
 
   const startCurrent = () => {
-    if (!state.current) return;
+    if (!state.current || child || state.enrollment !== 'approved') return;
     const slotDir = path.join(SLOTS_DIR, state.current);
-    const entry = path.join(slotDir, process.env.RCT_AGENT_ENTRY || 'src/index.js');
+    const entry = path.join(slotDir, process.env.RCT_AGENT_ENTRY || 'agent/src/index.js');
     if (!fs.existsSync(entry)) {
       rollbackState(state, { reason: `Missing entry ${entry}` });
       saveState(state);
@@ -220,7 +272,8 @@ function runLoop() {
       env: {
         ...process.env,
         RCT_SERVER_URL: cfg.serverUrl || process.env.RCT_SERVER_URL || '',
-        RCT_AGENT_TOKEN: cfg.token || '',
+        RCT_AGENT_ID: identity.nodeId,
+        RCT_AGENT_TOKEN: identity.secret,
         RCT_NODE_KIND: 'contributor',
       },
     });
@@ -255,31 +308,41 @@ function runLoop() {
     });
   };
 
-  const checkForUpdate = async () => {
-    const cfg = readConfig();
-    state.lastCheckAt = new Date().toISOString();
-    if (!cfg.serverUrl || !cfg.token) {
-      state.lastStatus = state.current ? state.lastStatus : 'waiting_for_token';
-      saveState(state);
-      return;
-    }
+  // One round: check in, and only when approved fetch and run the agent.
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
     try {
-      const nextSha = await fetchLatestBundle(cfg, state);
-      if (!nextSha) {
-        saveState(state);
+      const cfg = readConfig();
+      if (!cfg.serverUrl) return;
+      state.enrollment = await checkIn(cfg, identity, await localInfo());
+      state.lastError = '';
+      if (state.enrollment !== 'approved') {
+        await stopChild();
+        state.lastStatus = state.enrollment === 'rejected' ? 'rejected' : 'waiting_for_approval';
+        lastBundleCheck = 0;
         return;
       }
-      console.log(`[supervisor] Switching to new verified slot ${nextSha.slice(0, 12)}`);
-      await stopChild();
-      state.previous = state.current;
-      state.current = nextSha;
-      atomicSwitchSymlink(path.join(SLOTS_DIR, nextSha));
-      saveState(state);
+      if (Date.now() - lastBundleCheck >= CHECK_INTERVAL_MS) {
+        lastBundleCheck = Date.now();
+        state.lastCheckAt = new Date().toISOString();
+        const nextSha = await fetchLatestBundle(cfg, identity, state);
+        if (nextSha) {
+          console.log(`[supervisor] Switching to new verified slot ${nextSha.slice(0, 12)}`);
+          await stopChild();
+          state.previous = state.current;
+          state.current = nextSha;
+          atomicSwitchSymlink(path.join(SLOTS_DIR, nextSha));
+        }
+      }
       startCurrent();
     } catch (err) {
       state.lastError = String(err.message || err).slice(0, 300);
+      if (!state.enrollment) state.lastStatus = 'not_joined';
+      console.warn(`[supervisor] ${state.lastError}`);
+    } finally {
       saveState(state);
-      console.warn(`[supervisor] Update check skipped: ${state.lastError}`);
+      busy = false;
     }
   };
 
@@ -292,11 +355,10 @@ function runLoop() {
   process.on('SIGINT', shutdown);
 
   saveState(state);
-  if (state.current) startCurrent();
-  checkForUpdate();
-  // Deliberately ref'd: with no token there is no child, and this timer is what
+  setTimeout(tick, 2000);
+  // Deliberately ref'd: with no approval there is no child, and this timer is what
   // keeps the supervisor (and so the container, via `wait -n`) running.
-  setInterval(checkForUpdate, CHECK_INTERVAL_MS);
+  setInterval(tick, CHECKIN_MS);
   console.log('[supervisor] Running immutable A/B agent supervisor');
 }
 

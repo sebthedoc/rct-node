@@ -40,6 +40,8 @@ services:
       - HTTP_PROXY=http://egress-proxy:3128
       - HTTPS_PROXY=http://egress-proxy:3128
       - NO_PROXY=localhost,127.0.0.1
+      # Node's own fetch and agents ignore the proxy without this.
+      - NODE_USE_ENV_PROXY=1
 
     volumes:
       # Named Docker volume (NOT a host directory) for node config & optional CLI logins.

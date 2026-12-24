@@ -11,6 +11,18 @@ The principle of this repository is **as little code as possible, easy to check*
 - **It has no external npm dependencies** in the admin page (`config-ui/server.mjs` uses only Node.js built-in modules).
 - **It does not require AI subscriptions** — a machine can share compute alone.
 
+## What a node can do towards the relay
+
+Anyone who owns the machine can read everything in the container, including the node's secret, and can call the relay from it. The protection is therefore in what that secret opens:
+
+| State | Opens |
+|---|---|
+| Only the invite token | Asking to join (at most 30 waiting at once) |
+| Pending or rejected | Its own check-in |
+| Approved | Check-in, downloading the agent source, the agent connection under its own id |
+
+It is not a login, a pairing token or an API token: no sessions, projects, files, backups or credentials. Trust still runs one way: an approved node runs whatever agent the relay ships.
+
 ## How each platform isolates the run
 
 | Platform | Isolation | Check it yourself |

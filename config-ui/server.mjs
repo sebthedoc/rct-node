@@ -294,7 +294,22 @@ function readBody(req) {
   });
 }
 
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function isLocalRequest(req) {
+  const host = String(req.headers.host || '').replace(/:\d+$/, '');
+  if (!LOCAL_HOSTS.has(host)) return false;
+  if (req.method === 'GET' || req.method === 'HEAD') return true;
+  const origin = req.headers.origin;
+  if (origin && origin !== `http://${req.headers.host}`) return false;
+  return String(req.headers['content-type'] || '').startsWith('application/json');
+}
+
 const server = http.createServer(async (req, res) => {
+  // This page has no sign-in, so it answers only to a browser that addressed it
+  // as this machine (no DNS rebinding) and takes changes only from itself: a
+  // JSON content type cannot be sent cross-site without a preflight we refuse.
+  if (!isLocalRequest(req)) return sendJson(res, 403, { error: 'Open this page as http://localhost' });
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
 
   if (req.method === 'GET' && url.pathname === '/api/status') {
@@ -323,7 +338,7 @@ const server = http.createServer(async (req, res) => {
       }
       const updated = writeConfig({
         serverUrl: joined?.serverUrl ?? body.serverUrl ?? current.serverUrl,
-        token: joined?.token ?? (body.token === undefined || body.token === '' ? current.token : body.token),
+        token: joined?.token ?? current.token,
         label: joined?.label || (body.label ?? current.label),
         maxCpuPercent: body.maxCpuPercent === undefined ? current.maxCpuPercent : body.maxCpuPercent,
         maxRamMb: body.maxRamMb === undefined ? current.maxRamMb : body.maxRamMb,

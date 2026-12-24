@@ -117,15 +117,14 @@
 
     <div class="card">
       <h2>Connection to Remote Unlimited</h2>
+      <p id="join" style="margin-bottom: 12px;">…</p>
       <form id="cfgForm">
-        <label for="joinToken">Join token (contains address + token; optional if given at startup)</label>
+        <label for="joinToken">Invite token <span id="tokenHint" class="badge">not set</span></label>
         <input id="joinToken" type="password" placeholder="rctswarm_..." />
         <label for="serverUrl">Relay address</label>
         <input id="serverUrl" type="url" required placeholder="https://remote.quantitative.fi" />
         <label for="label">Machine name</label>
         <input id="label" type="text" placeholder="e.g. Alex-Desktop" />
-        <label for="token">Pairing token <span id="tokenHint" class="badge">not set</span></label>
-        <input id="token" type="password" placeholder="Leave empty to keep the current one" />
         <div class="row">
           <div>
             <label for="maxCpu">Optional CPU cap (%)</label>
@@ -163,6 +162,12 @@
       if (supervisor) {
         const sb = document.getElementById('supBadge');
         sb.textContent = supervisor.lastStatus || 'idle';
+        const code = supervisor.code ? ` This machine's code is ${supervisor.code}.` : '';
+        document.getElementById('join').textContent = ({
+          approved: 'Approved.' + code,
+          pending: 'Waiting for the owner to approve this machine.' + code,
+          rejected: 'The owner has not accepted this machine.' + code,
+        })[supervisor.enrollment] || ('Not joined yet.' + code + (supervisor.lastError ? ' ' + supervisor.lastError : ''));
         sb.className = 'badge ' + (supervisor.lastStatus === 'healthy' ? 'ok' : (supervisor.lastStatus === 'rolled_back' ? 'warn' : ''));
         document.getElementById('supInfo').textContent =
           `Current: ${supervisor.current ? supervisor.current.slice(0, 12) : 'none yet'} · ` +
@@ -231,7 +236,6 @@
         joinToken: document.getElementById('joinToken').value.trim(),
         serverUrl: document.getElementById('serverUrl').value,
         label: document.getElementById('label').value,
-        token: document.getElementById('token').value,
         maxCpuPercent: document.getElementById('maxCpu').value,
         maxRamMb: document.getElementById('maxRam').value,
       };
@@ -242,7 +246,6 @@
       });
       const out = await res.json();
       document.getElementById('joinToken').value = '';
-      document.getElementById('token').value = '';
       if (out.ok && out.config) {
         document.getElementById('serverUrl').value = out.config.serverUrl;
         document.getElementById('label').value = out.config.label;
