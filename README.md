@@ -19,6 +19,22 @@ Kevyt, eristetty ja täysin läpinäkyvä laskentanode, jonka kuka tahansa voi k
 
 ## Pika-aloitus
 
+### Docker-käyttäjälle (yksi komento, valmis image)
+
+```bash
+docker run -d --name rct-node --restart unless-stopped \
+  --user 1000:1000 \
+  --cap-drop=ALL --security-opt no-new-privileges:true \
+  --read-only --tmpfs /tmp:size=256m,noexec,nosuid --tmpfs /workspace:size=2g,nosuid \
+  -p 127.0.0.1:4190:4190 \
+  -v rct-node-data:/data \
+  ghcr.io/sebthedoc/rct-node:latest
+```
+
+Avaa **http://localhost:4190**. (Huom: multi-arch `amd64`+`arm64`-kuva rakentuu GitHub Actionsissa osoitteeseen `ghcr.io/sebthedoc/rct-node:latest`; katso [`docker/README.md`](./docker/README.md) yksityisen/julkisen paketin huomio.)
+
+### Reposta / ilman Dockeria
+
 1. Valitse oma hakemistosi (`docker/`, `mac/`, `linux/` tai `windows/`) ja aja sen käynnistysskripti.
 2. Avaa **http://localhost:4190**.
 3. Näet reaaliaikaisen CPU-, RAM-, load- ja levytilakäytön, voit asettaa yhteyden ja (halutessasi) kirjautua omiin tekoälytilauksiisi.

@@ -3,7 +3,7 @@ services:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: rct-node:latest
+    image: ghcr.io/sebthedoc/rct-node:latest
     container_name: rct-node
     restart: unless-stopped
     user: "1000:1000"
