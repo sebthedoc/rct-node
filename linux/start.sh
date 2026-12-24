@@ -6,11 +6,11 @@ set -euo pipefail
 #
 # Audit note:
 # - ZERO host folders are mapped into the microVM.
-# - Only port 4190 is forwarded for the local config web UI.
+# - Only port 4191 is forwarded for the local config web UI.
 
 VM_NAME="${RCT_VM_NAME:-rct-node}"
 IMAGE="${RCT_IMAGE:-ghcr.io/sebthedoc/rct-node:latest}"
-PORT="${RCT_CONFIG_PORT:-4190}"
+PORT="${RCT_CONFIG_PORT:-4191}"
 CPUS="${RCT_CPUS:-$(nproc 2>/dev/null || echo 4)}"
 MEM_MB="${RCT_MEM_MB:-}"
 
@@ -38,7 +38,7 @@ if ! krunvm list | grep -q "^${VM_NAME}$"; then
     --name "$VM_NAME" \
     --cpus "$CPUS" \
     --mem "$MEM_MB" \
-    --port "${PORT}:4190"
+    --port "${PORT}:4191"
 fi
 
 echo "Starting microVM '${VM_NAME}'..."

@@ -8,7 +8,7 @@
 { "nodeId": "swarm-<uuid>", "invite": "rcs_...", "info": { "label": "Alex-Desktop", "hostname": "alex-pc", "platform": "linux 6.8.0", "arch": "x64", "resources": {}, "subscriptions": [] } }
 ```
 
-`resources` has the shape of `GET http://localhost:4190/api/resources` (measured at most once a minute) and `subscriptions` lists `{ id, name, installed, signedIn }`. The answer is `{ "status": "pending" | "approved" | "rejected" }`. The invite matters only the first time.
+`resources` has the shape of `GET http://localhost:4191/api/resources` (measured at most once a minute) and `subscriptions` lists `{ id, name, installed, signedIn }`. The answer is `{ "status": "pending" | "approved" | "rejected" }`. The invite matters only the first time.
 
 ## 2. After approval
 

@@ -5,7 +5,7 @@ This directory runs the same `rct-node` OCI image in a lightweight **microVM** o
 ## Start and stop (KVM + krunvm)
 
 ```bash
-./linux/start.sh          # starts the microVM and opens http://localhost:4190
+./linux/start.sh          # starts the microVM and opens http://localhost:4191
 ./linux/stop.sh           # stops the VM
 ./linux/stop.sh --wipe    # deletes the VM and everything inside it
 ```
@@ -24,7 +24,7 @@ You can run the same image with **rootless Podman**, without a daemon:
 podman run --rm -it \
   --cap-drop=ALL --security-opt no-new-privileges \
   --read-only --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
-  -p 127.0.0.1:4190:4190 \
+  -p 127.0.0.1:4191:4191 \
   -v rct-node-data:/data \
   ghcr.io/sebthedoc/rct-node:latest
 ```

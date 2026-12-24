@@ -15,7 +15,7 @@ brew install krunvm
 ## Start and stop
 
 ```bash
-./mac/start.sh          # starts the microVM and opens http://localhost:4190
+./mac/start.sh          # starts the microVM and opens http://localhost:4191
 ./mac/stop.sh           # stops the VM
 ./mac/stop.sh --wipe    # deletes the VM and everything inside it
 ```
@@ -32,5 +32,5 @@ By default the VM gets the machine's CPU cores and about 75 % of its RAM, so mac
 
 Open [`start.sh`](./start.sh) — it is under 50 lines. Note in particular:
 - **No `--volume` flag** → the VM sees no host directory (`~/Documents`, `~/.ssh`, the Keychain and so on do not exist inside the VM).
-- **Only one port:** `4190` for the local admin page.
+- **Only one port:** `4191` for the local admin page.
 - **`./mac/stop.sh --wipe`** destroys the whole VM and its disk.

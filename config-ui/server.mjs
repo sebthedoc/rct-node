@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.RCT_DATA_DIR || path.join(os.homedir(), '.rct-node');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
-const PORT = Number(process.env.RCT_CONFIG_PORT || 4190);
+const PORT = Number(process.env.RCT_CONFIG_PORT || 4191);
 const HOST = process.env.RCT_CONFIG_HOST || '0.0.0.0';
 
 fs.mkdirSync(DATA_DIR, { recursive: true });

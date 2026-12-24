@@ -6,12 +6,12 @@
 |---|---|---|
 | `rct-node` | The compute node (no root, `cap_drop: ALL`, `read_only`, `pids_limit: 8192`, no host mounts) | `sandbox_internal` **only** (`internal: true`) — no direct access to the home network or the internet |
 | `egress-proxy` | Transparent Squid allowlist proxy ([`squid.conf`](./squid.conf), [`egress-allowlist.txt`](./egress-allowlist.txt)) | `sandbox_internal` + `egress_out` — blocks all LAN addresses and unlisted domains |
-| `ui-bridge` | Narrow `socat` bridge to the admin page (`127.0.0.1:4190`) | `sandbox_internal` + `ui_host` |
+| `ui-bridge` | Narrow `socat` bridge to the admin page (`127.0.0.1:4191`) | `sandbox_internal` + `ui_host` |
 
 ## 1. Recommended: Docker Compose (also blocks your home network)
 
 ```bash
-./docker/start.sh    # starts all three containers and opens http://localhost:4190
+./docker/start.sh    # starts all three containers and opens http://localhost:4191
 ./docker/stop.sh     # stops everything
 ```
 
@@ -27,7 +27,7 @@ docker run -d --name rct-node --restart unless-stopped \
   --cap-drop=ALL --security-opt no-new-privileges:true \
   --read-only --pids-limit 8192 \
   --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
-  -p 127.0.0.1:4190:4190 \
+  -p 127.0.0.1:4191:4191 \
   -v rct-node-data:/data \
   ghcr.io/sebthedoc/rct-node:latest
 ```

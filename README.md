@@ -15,7 +15,7 @@ A lightweight, isolated and fully transparent compute node that anyone can run o
 | [`mac/`](./mac/) | macOS **without Docker Desktop** | `krunvm` / `libkrun` microVM (`Hypervisor.framework`) | `./mac/start.sh` |
 | [`linux/`](./linux/) | Linux **without the Docker daemon** | `krunvm` / `libkrun` microVM (`KVM`) or rootless Podman | `./linux/start.sh` |
 | [`windows/`](./windows/) | Windows **without Docker Desktop** | Locked-down WSL2 VM (`automount=false`, `interop=false`) | `.\\windows\\start.ps1` |
-| [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4190` only | Automatic |
+| [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4191` only | Automatic |
 
 ## Quick start
 
@@ -27,23 +27,23 @@ docker run -d --name rct-node --restart unless-stopped \
   --cap-drop=ALL --security-opt no-new-privileges:true \
   --read-only --pids-limit 8192 \
   --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
-  -p 127.0.0.1:4190:4190 \
+  -p 127.0.0.1:4191:4191 \
   -v rct-node-data:/data \
   ghcr.io/sebthedoc/rct-node:latest
 ```
 
-Open **http://localhost:4190**. While the package is private, run `docker login ghcr.io` first. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; see [`docker/README.md`](./docker/README.md).
+Open **http://localhost:4191**. While the package is private, run `docker login ghcr.io` first. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; see [`docker/README.md`](./docker/README.md).
 
 ### From the repository / without Docker
 
 1. Pick your directory (`docker/`, `mac/`, `linux/` or `windows/`) and run its start script.
-2. Open **http://localhost:4190**.
+2. Open **http://localhost:4191**.
 3. You see live CPU, RAM, load and disk usage, you can set up the connection and (if you want) sign in to your own AI subscriptions.
 
 ## Joining
 
 1. The relay owner creates an invite token on the **Swarm nodes** page and sends it to you. One token works for every machine.
-2. Start the node with `-e RCT_JOIN_TOKEN=rctswarm_...`, or paste the token on http://localhost:4190.
+2. Start the node with `-e RCT_JOIN_TOKEN=rctswarm_...`, or paste the token on http://localhost:4191.
 3. The node makes its own id and secret and shows a short code. It stays **pending** until the owner approves it by hand.
 
 Before approval the node gets nothing. After approval it downloads the agent and connects, and **the relay owner can run shell commands in the container** (see [SECURITY.md](./SECURITY.md)). The relay sends it no project files or credentials.
@@ -63,17 +63,17 @@ The container sees only its own sandbox (with Docker Desktop, only Docker's virt
 **macOS (Terminal)**
 
 ```sh
-while sleep 5; do c=$(sysctl -n hw.ncpu); l=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}'); t=$(($(sysctl -n hw.memsize)/1048576)); f=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}'); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"cores\":$c,\"load\":$l,\"totalMb\":$t,\"freeMb\":$f}" http://127.0.0.1:4190/api/host-stats >/dev/null; done
+while sleep 5; do c=$(sysctl -n hw.ncpu); l=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}'); t=$(($(sysctl -n hw.memsize)/1048576)); f=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}'); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"cores\":$c,\"load\":$l,\"totalMb\":$t,\"freeMb\":$f}" http://127.0.0.1:4191/api/host-stats >/dev/null; done
 ```
 
 **Linux (terminal)**
 
 ```sh
-n(){ awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat; }; p=$(n); while sleep 5; do q=$(n); l=$(echo "$p $q" | awk '{d=$4-$2; printf "%d", d ? 100*($3-$1)/d : 0}'); p=$q; c=$(nproc); t=$(awk '/^MemTotal/{printf "%d", $2/1024}' /proc/meminfo); f=$(awk '/^MemAvailable/{printf "%d", $2/1024}' /proc/meminfo); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"cores\":$c,\"cpuPercent\":$l,\"totalMb\":$t,\"freeMb\":$f}" http://127.0.0.1:4190/api/host-stats >/dev/null; done
+n(){ awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat; }; p=$(n); while sleep 5; do q=$(n); l=$(echo "$p $q" | awk '{d=$4-$2; printf "%d", d ? 100*($3-$1)/d : 0}'); p=$q; c=$(nproc); t=$(awk '/^MemTotal/{printf "%d", $2/1024}' /proc/meminfo); f=$(awk '/^MemAvailable/{printf "%d", $2/1024}' /proc/meminfo); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"cores\":$c,\"cpuPercent\":$l,\"totalMb\":$t,\"freeMb\":$f}" http://127.0.0.1:4191/api/host-stats >/dev/null; done
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-while($true){$o=Get-CimInstance Win32_OperatingSystem;$p=Get-CimInstance Win32_Processor;$b=@{cores=($p|Measure-Object NumberOfLogicalProcessors -Sum).Sum;cpuPercent=($p|Measure-Object LoadPercentage -Average).Average;totalMb=[int]($o.TotalVisibleMemorySize/1024);freeMb=[int]($o.FreePhysicalMemory/1024)}|ConvertTo-Json -Compress;try{Invoke-RestMethod http://127.0.0.1:4190/api/host-stats -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 4|Out-Null}catch{};Start-Sleep 5}
+while($true){$o=Get-CimInstance Win32_OperatingSystem;$p=Get-CimInstance Win32_Processor;$b=@{cores=($p|Measure-Object NumberOfLogicalProcessors -Sum).Sum;cpuPercent=($p|Measure-Object LoadPercentage -Average).Average;totalMb=[int]($o.TotalVisibleMemorySize/1024);freeMb=[int]($o.FreePhysicalMemory/1024)}|ConvertTo-Json -Compress;try{Invoke-RestMethod http://127.0.0.1:4191/api/host-stats -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 4|Out-Null}catch{};Start-Sleep 5}
 ```

@@ -26,7 +26,7 @@ const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const CHECK_INTERVAL_MS = Number(process.env.RCT_UPDATE_CHECK_MS || 5 * 60_000);
 const HEALTH_WINDOW_MS = Number(process.env.RCT_HEALTH_WINDOW_MS || 30_000);
 const CHECKIN_MS = Number(process.env.RCT_CHECKIN_MS || 30_000);
-const UI_URL = `http://127.0.0.1:${process.env.RCT_CONFIG_PORT || 4190}/api/status`;
+const UI_URL = `http://127.0.0.1:${process.env.RCT_CONFIG_PORT || 4191}/api/status`;
 // The agent's npm packages live in the read-only image; the bundle has none.
 const AGENT_DEPS = process.env.RCT_AGENT_DEPS || '/app/agent-deps/node_modules';
 const IDENTITY_FILE = path.join(DATA_DIR, 'identity.json');

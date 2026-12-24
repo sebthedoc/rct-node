@@ -2,7 +2,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PORT="${RCT_CONFIG_PORT:-4190}"
+PORT="${RCT_CONFIG_PORT:-4191}"
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "Docker is not installed."

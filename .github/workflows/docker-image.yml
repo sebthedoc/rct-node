@@ -85,13 +85,13 @@ jobs:
             --cap-drop=ALL --security-opt no-new-privileges:true \
             --read-only --pids-limit 8192 \
             --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
-            -p 127.0.0.1:4190:4190 \
+            -p 127.0.0.1:4191:4191 \
             -v rct-node-data:/data \
             "${{ steps.meta.outputs.image }}:${{ github.sha }}"
           sleep 10
           docker logs rct-node
-          curl -fsS http://127.0.0.1:4190/api/status
+          curl -fsS http://127.0.0.1:4191/api/status
           docker exec rct-node sh -c 'cd /app/agent-deps && node -e "require(\"ws\"); require(\"node-pty\")"'
           # Another web page must not be able to change the settings.
-          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: text/plain' -d '{}' http://127.0.0.1:4190/api/config)" = 403
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: text/plain' -d '{}' http://127.0.0.1:4191/api/config)" = 403
           test "$(docker inspect -f '{{.RestartCount}}' rct-node)" = 0

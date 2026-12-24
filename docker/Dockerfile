@@ -41,9 +41,9 @@ ENV RCT_IMAGE_VERSION=$RCT_VERSION
 ENV HOME=/data \
     RCT_DATA_DIR=/data \
     RCT_WORKSPACE=/workspace \
-    RCT_CONFIG_PORT=4190 \
+    RCT_CONFIG_PORT=4191 \
     RCT_SERVER_URL=https://remote.quantitative.fi
 
-EXPOSE 4190
+EXPOSE 4191
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/app/entrypoint.sh"]

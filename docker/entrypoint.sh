@@ -42,8 +42,8 @@ node /app/supervisor/supervisor.mjs &
 SUP_PID=$!
 trap 'kill "$SUP_PID" 2>/dev/null || true' EXIT TERM INT
 
-echo "[rct-node] Starting local config UI on port ${RCT_CONFIG_PORT:-4190}"
-echo "[rct-node] Open http://localhost:${RCT_CONFIG_PORT:-4190} in your browser to configure."
+echo "[rct-node] Starting local config UI on port ${RCT_CONFIG_PORT:-4191}"
+echo "[rct-node] Open http://localhost:${RCT_CONFIG_PORT:-4191} in your browser to configure."
 node /app/config-ui/server.mjs &
 UI_PID=$!
 wait -n "$SUP_PID" "$UI_PID"

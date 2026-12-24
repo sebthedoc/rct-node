@@ -17,7 +17,7 @@ This directory runs `rct-node` in a locked-down **WSL2 Linux VM** (Hyper-V virtu
 ## Start and stop
 
 ```powershell
-.\windows\start.ps1          # locks wsl.conf, starts and opens http://localhost:4190
+.\windows\start.ps1          # locks wsl.conf, starts and opens http://localhost:4191
 .\windows\stop.ps1           # stops the sandbox
 .\windows\stop.ps1 -Wipe     # deletes the whole sandbox and its disk
 ```

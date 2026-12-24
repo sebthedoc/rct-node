@@ -5,7 +5,7 @@ The principle of this repository is **as little code as possible, easy to check*
 ## What this project NEVER does
 
 - **It does not share host directories** (no `~/Documents`, no `~/.ssh`, no browser profiles, no `/mnt/c`).
-- **It does not use the host network** or open ports to the internet (only `127.0.0.1:4190` for the local admin page).
+- **It does not use the host network** or open ports to the internet (only `127.0.0.1:4191` for the local admin page).
 - **It does not run as root** in the Docker container (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` root filesystem, `pids_limit: 8192`).
 - **It blocks your home network under Docker Compose** (`sandbox_internal` is `internal: true`; all outbound traffic goes through `egress-proxy` and [`docker/egress-allowlist.txt`](./docker/egress-allowlist.txt)).
 - **It has no external npm dependencies** in the admin page (`config-ui/server.mjs` uses only Node.js built-in modules).

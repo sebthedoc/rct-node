@@ -33,7 +33,7 @@ services:
     environment:
       - RCT_JOIN_TOKEN=${RCT_JOIN_TOKEN:-}
       - RCT_SERVER_URL=${RCT_SERVER_URL:-https://remote.quantitative.fi}
-      - RCT_CONFIG_PORT=4190
+      - RCT_CONFIG_PORT=4191
       - RCT_DATA_DIR=/data
       - RCT_WORKSPACE=/workspace
       - HTTP_PROXY=http://egress-proxy:3128
@@ -79,9 +79,9 @@ services:
     security_opt:
       - no-new-privileges:true
     read_only: true
-    command: ["TCP-LISTEN:4190,fork,reuseaddr", "TCP:rct-node:4190"]
+    command: ["TCP-LISTEN:4191,fork,reuseaddr", "TCP:rct-node:4191"]
     ports:
-      - "127.0.0.1:${RCT_CONFIG_PORT:-4190}:4190"
+      - "127.0.0.1:${RCT_CONFIG_PORT:-4191}:4191"
     networks:
       - sandbox_internal
       - ui_host
@@ -92,7 +92,7 @@ networks:
     internal: true
   # Used ONLY by egress-proxy to reach allowlisted HTTPS domains.
   egress_out:
-  # Used ONLY by ui-bridge to publish 127.0.0.1:4190 to the user's browser.
+  # Used ONLY by ui-bridge to publish 127.0.0.1:4191 to the user's browser.
   ui_host:
 
 volumes:

@@ -3,11 +3,11 @@
 # Audit note:
 # - /etc/wsl.conf disables Windows drive automount (no /mnt/c), disables interop
 #   (Linux cannot execute .exe binaries), and disables Windows PATH injection.
-# - Config UI is accessed on http://localhost:4190.
+# - Config UI is accessed on http://localhost:4191.
 
 param(
   [string]$DistroName = "rct-node",
-  [int]$Port = 4190
+  [int]$Port = 4191
 )
 
 $ErrorActionPreference = "Stop"
