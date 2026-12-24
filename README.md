@@ -12,9 +12,9 @@ A lightweight, isolated and fully transparent compute node that anyone can run o
 | Directory | For whom | Sandbox | Start |
 |---|---|---|---|
 | [`docker/`](./docker/) | You already use Docker | Locked-down container (`cap_drop: ALL`, `read_only`, no host mounts, no root) | `./docker/start.sh` |
-| [`mac/`](./mac/) | macOS **without Docker Desktop** | `krunvm` / `libkrun` microVM (`Hypervisor.framework`) | `./mac/start.sh` |
+| [`mac/`](./mac/) | macOS **without Docker** (Apple silicon, macOS 26+) | Apple's `container`: a small virtual machine per container | One command, see [`mac/README.md`](./mac/README.md) |
 | [`linux/`](./linux/) | Linux **without the Docker daemon** | `krunvm` / `libkrun` microVM (`KVM`) or rootless Podman | `./linux/start.sh` |
-| [`windows/`](./windows/) | Windows **without Docker Desktop** | Locked-down WSL2 VM (`automount=false`, `interop=false`) | `.\\windows\\start.ps1` |
+| [`windows/`](./windows/) | Windows **without Docker** | `wslc`, the container tool in Windows Subsystem for Linux | One command, see [`windows/README.md`](./windows/README.md) |
 | [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4191` only | Automatic |
 
 ## Quick start
@@ -32,11 +32,11 @@ docker rm -f rct-node; docker run -d --pull always --name rct-node --restart unl
   ghcr.io/sebthedoc/rct-node:latest
 ```
 
-Open **http://localhost:4191**. While the package is private, run `docker login ghcr.io` first. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; see [`docker/README.md`](./docker/README.md).
+Open **http://localhost:4191**. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; see [`docker/README.md`](./docker/README.md).
 
 ### From the repository / without Docker
 
-1. Pick your directory (`docker/`, `mac/`, `linux/` or `windows/`) and run its start script.
+1. macOS and Windows: paste the command from [`mac/`](./mac/README.md) or [`windows/`](./windows/README.md). `docker/` and `linux/`: run the start script.
 2. Open **http://localhost:4191**.
 3. You see live CPU, RAM, load and disk usage, you can set up the connection and (if you want) sign in to your own AI subscriptions.
 
@@ -60,11 +60,11 @@ See [PROTOCOL.md](./PROTOCOL.md) for the proposal on how CPU, RAM, disk and subs
 
 The container sees only its own sandbox (with Docker Desktop, only Docker's virtual machine). To show what the computer itself is, and is doing, paste one of these into a terminal on the host and leave it open. Nothing is installed or downloaded. Every 5 seconds it sends the processor and graphics card names, cores, load, total and free memory and disk space to the node's own page on `localhost`, which passes them to the owner. No new jobs start while the computer is busy. Stop it with Ctrl+C.
 
-**Give Docker enough memory.** With Docker Desktop, jobs can use only what Docker's virtual machine gets, often a small part of the computer. macOS: Docker Desktop → Settings → Resources → raise *Memory limit* (and *CPU limit*) → Apply & restart. Windows (WSL 2): put `[wsl2]` and `memory=24GB` (your number) on two lines in `%UserProfile%\.wslconfig`, run `wsl --shutdown` and start Docker Desktop again. The node comes back by itself. Docker Engine on Linux has no such limit.
+**Memory.** With Docker Desktop, jobs can use only what Docker's virtual machine gets, often a small part of the computer. The [`mac/`](./mac/README.md) and [`windows/`](./windows/README.md) commands do not use Docker and give up to three quarters with nothing to set. To stay on Docker Desktop, raise Settings → Resources → *Memory limit* (macOS) or `memory=` under `[wsl2]` in `%UserProfile%\.wslconfig` (Windows). Docker Engine on Linux has no such limit.
 
 Separately, the node measures its own speed once per start: a floating point loop on one core and on all cores, and a matrix multiplication (GFLOPS).
 
-**macOS (Terminal)**
+**macOS (Terminal)** (with Apple's `container`, write `container exec rct-node curl` in place of `curl`)
 
 ```sh
 m=$(sysctl -n machdep.cpu.brand_string | tr -d '"\\'); g=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}' | tr -d '"\\'); while sleep 5; do c=$(sysctl -n hw.ncpu); l=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}'); t=$(($(sysctl -n hw.memsize)/1048576)); f=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}'); k=$(df -Pk /System/Volumes/Data | awk 'END{printf "\"diskFreeGb\":%d,\"diskTotalGb\":%d", $4/1048576, $2/1048576}'); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"model\":\"$m\",\"gpu\":\"$g\",\"cores\":$c,\"load\":$l,\"totalMb\":$t,\"freeMb\":$f,$k}" http://127.0.0.1:4191/api/host-stats >/dev/null; done

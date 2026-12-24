@@ -25,7 +25,7 @@ It is not a login, a pairing token or an API token: no sessions, projects, files
 
 ## What the relay owner can do on your machine
 
-**Once approved, the owner — and AI agents of the owner that they have given your machine to — can run any shell command inside your container**, several at once, and read the output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; with Docker Compose it also cannot reach your home network, with plain `docker run` it can. Stop the container to end it (`docker stop rct-node`).
+**Once approved, the owner — and AI agents of the owner that they have given your machine to — can run any shell command inside your container**, several at once, and read the output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; with Docker Compose it also cannot reach your home network, with plain `docker run`, Apple's `container` and `wslc` assume it can. Stop the container to end it (`docker stop rct-node`).
 
 The node also runs whatever agent the relay ships.
 
@@ -34,9 +34,9 @@ The node also runs whatever agent the relay ships.
 | Platform | Isolation | Check it yourself |
 |---|---|---|
 | **Docker Compose** ([`docker/`](./docker/)) | `internal: true` network + Squid egress allowlist (blocks the LAN and unlisted domains), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 8192`, no bind mounts | Read `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
-| **macOS** ([`mac/`](./mac/)) | `krunvm` / `libkrun` **microVM** (Apple `Hypervisor.framework`, separate kernel, no `--volume` flag) | Read `mac/start.sh` |
+| **macOS** ([`mac/`](./mac/)) | Apple's `container`: a **virtual machine per container** with its own kernel, `USER 1000:1000`, no capabilities, read-only system, no host folders | Read the command in `mac/README.md` |
 | **Linux** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, separate kernel, no `--volume` flag) | Read `linux/start.sh` |
-| **Windows** ([`windows/`](./windows/)) | WSL2 VM (Hyper-V) with `automount.enabled = false`, `interop.enabled = false`, `appendWindowsPath = false` | Read `windows/start.ps1` |
+| **Windows** ([`windows/`](./windows/)) | `wslc`: containers in a WSL virtual machine, `USER 1000:1000`, no capabilities, no host folders, `hostLoopback: none`. The system is not read-only (`wslc` has no such option) | Read the command in `windows/README.md` |
 
 ## Verifying where the image came from (supply chain)
 
@@ -59,6 +59,6 @@ grep -n "import " config-ui/server.mjs
 ## Removing the sandbox completely
 
 - Docker: `./docker/stop.sh && docker volume rm docker_rct-node-data`
-- macOS: `./mac/stop.sh --wipe`
+- macOS: `container rm -f rct-node; container volume rm rct-node-data rct-node-work`
 - Linux: `./linux/stop.sh --wipe`
-- Windows: `.\windows\stop.ps1 -Wipe`
+- Windows: `wslc rm -f rct-node; wslc volume rm rct-node-data rct-node-work`
