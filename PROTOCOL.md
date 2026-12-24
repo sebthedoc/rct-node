@@ -38,8 +38,12 @@ Lisätään kentät `nodeKind`, `resources` ja `subscriptions`:
     "disk": {
       "totalGb": 400.0,
       "usedGb": 42.3,
-      "freeGb": 357.7
+      "freeGb": 357.7,
+      "ourDataMb": 148.5,
+      "ourWorkspaceMb": 612.0,
+      "ourUsedMb": 760.5
     },
+    "intervalSec": 60,
     "mode": "unlimited"
   },
   "subscriptions": [
@@ -51,9 +55,9 @@ Lisätään kentät `nodeKind`, `resources` ja `subscriptions`:
 }
 ```
 
-## 2. `pong`-viesti (20 s heartbeat)
+## 2. `pong`-viesti (resurssit **enintään 1× minuutissa**)
 
-Lähetetään päivitetty `resources` ja kevyesti muuttuneet `subscriptions` jokaisen `ping` → `pong` -kierroksen mukana:
+Itse `ping` → `pong` -yhteystarkistus kulkee edelleen 20 s välein, mutta **`resources`- ja levytilatiedot (`du -sk` `/data` + `/workspace`) mitataan ja lähetetään korkeintaan kerran minuutissa** (`intervalSec: 60`), jotta kuorma pysyy minimaalisena:
 
 ```json
 {

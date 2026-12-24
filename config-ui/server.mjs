@@ -92,6 +92,20 @@ function readCgroupMemoryLimitMb() {
   return null;
 }
 
+const TELEMETRY_INTERVAL_MS = Number(process.env.RCT_TELEMETRY_INTERVAL_MS || 60_000);
+const WORKSPACE_DIR = process.env.RCT_WORKSPACE || '/workspace';
+
+function readDirSizeMb(targetPath) {
+  try {
+    if (!fs.existsSync(targetPath)) return 0;
+    const out = execFileSync('du', ['-sk', targetPath], { encoding: 'utf8', timeout: 3000 });
+    const kb = Number(out.trim().split(/\s+/)[0]) || 0;
+    return Math.round((kb / 1024) * 10) / 10;
+  } catch {
+    return 0;
+  }
+}
+
 function readDiskStats(targetPath = '/') {
   try {
     const out = execFileSync('df', ['-Pk', targetPath], { encoding: 'utf8', timeout: 2000 });
@@ -100,10 +114,15 @@ function readDiskStats(targetPath = '/') {
     const totalKb = Number(parts[1]) || 0;
     const usedKb = Number(parts[2]) || 0;
     const availKb = Number(parts[3]) || 0;
+    const ourDataMb = readDirSizeMb(DATA_DIR);
+    const ourWorkspaceMb = readDirSizeMb(WORKSPACE_DIR);
     return {
       totalGb: Math.round((totalKb / 1024 / 1024) * 10) / 10,
       usedGb: Math.round((usedKb / 1024 / 1024) * 10) / 10,
       freeGb: Math.round((availKb / 1024 / 1024) * 10) / 10,
+      ourDataMb,
+      ourWorkspaceMb,
+      ourUsedMb: Math.round((ourDataMb + ourWorkspaceMb) * 10) / 10,
     };
   } catch {
     return null;
@@ -131,7 +150,20 @@ function readCpuUsagePercent() {
   return Math.max(0, Math.min(100, Math.round((1 - idleDelta / totalDelta) * 100)));
 }
 
+let cachedResources = null;
+let cachedResourcesAt = 0;
+
 function getResources(cfg) {
+  const now = Date.now();
+  // Sample at most once per minute to keep container overhead negligible.
+  if (cachedResources && now - cachedResourcesAt < TELEMETRY_INTERVAL_MS) {
+    return {
+      ...cachedResources,
+      cpu: { ...cachedResources.cpu, configuredCapPercent: cfg.maxCpuPercent ?? null },
+      memory: { ...cachedResources.memory, configuredCapMb: cfg.maxRamMb ?? null },
+      mode: cfg.maxCpuPercent || cfg.maxRamMb || cachedResources.memory.cgroupLimited ? 'limited' : 'unlimited',
+    };
+  }
   const cpus = os.cpus();
   const totalMemMb = Math.round(os.totalmem() / (1024 * 1024));
   const freeMemMb = Math.round(os.freemem() / (1024 * 1024));
@@ -140,8 +172,9 @@ function getResources(cfg) {
   const effectiveMemTotalMb = cgroupMemLimitMb ? Math.min(totalMemMb, cgroupMemLimitMb) : totalMemMb;
   const load = os.loadavg();
 
-  return {
-    capturedAt: new Date().toISOString(),
+  cachedResources = {
+    capturedAt: new Date(now).toISOString(),
+    intervalSec: Math.round(TELEMETRY_INTERVAL_MS / 1000),
     hostname: os.hostname(),
     platform: `${os.platform()} ${os.release()}`,
     arch: os.arch(),
@@ -166,6 +199,8 @@ function getResources(cfg) {
     disk: readDiskStats('/'),
     mode: cfg.maxCpuPercent || cfg.maxRamMb || cgroupMemLimitMb ? 'limited' : 'unlimited',
   };
+  cachedResourcesAt = now;
+  return cachedResources;
 }
 
 function commandExists(bin) {

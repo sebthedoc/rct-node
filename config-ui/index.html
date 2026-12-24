@@ -174,9 +174,9 @@
           <div class="sub">${gb(resources.memory.usedMb)} / ${gb(resources.memory.totalMb)}</div>
         </div>
         <div class="metric">
-          <div class="label">Levytila</div>
+          <div class="label">Levytila (päivittyy 1 min välein)</div>
           <div class="value">${resources.disk ? resources.disk.freeGb + ' GB' : '–'}</div>
-          <div class="sub">${resources.disk ? 'vapaana / ' + resources.disk.totalGb + ' GB' : 'ei saatavilla'}</div>
+          <div class="sub">${resources.disk ? 'vapaana / ' + resources.disk.totalGb + ' GB · meillä ' + resources.disk.ourUsedMb + ' MB' : 'ei saatavilla'}</div>
         </div>
         <div class="metric">
           <div class="label">Load avg</div>
