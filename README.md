@@ -58,14 +58,16 @@ See [PROTOCOL.md](./PROTOCOL.md) for the proposal on how CPU, RAM, disk and subs
 
 ## Show the host computer's processor and load (optional)
 
-The container sees only its own sandbox (with Docker Desktop, only Docker's virtual machine). To show what the computer itself is, and is doing, paste one of these into a terminal on the host and leave it open. Nothing is installed or downloaded. Every 5 seconds it sends the processor and graphics card names, cores, load, total and free memory to the node's own page on `localhost`, which passes them to the owner. No new jobs start while the computer is busy. Stop it with Ctrl+C.
+The container sees only its own sandbox (with Docker Desktop, only Docker's virtual machine). To show what the computer itself is, and is doing, paste one of these into a terminal on the host and leave it open. Nothing is installed or downloaded. Every 5 seconds it sends the processor and graphics card names, cores, load, total and free memory and disk space to the node's own page on `localhost`, which passes them to the owner. No new jobs start while the computer is busy. Stop it with Ctrl+C.
+
+**Give Docker enough memory.** With Docker Desktop, jobs can use only what Docker's virtual machine gets, often a small part of the computer. macOS: Docker Desktop → Settings → Resources → raise *Memory limit* (and *CPU limit*) → Apply & restart. Windows (WSL 2): put `[wsl2]` and `memory=24GB` (your number) on two lines in `%UserProfile%\.wslconfig`, run `wsl --shutdown` and start Docker Desktop again. The node comes back by itself. Docker Engine on Linux has no such limit.
 
 Separately, the node measures its own speed once per start: a floating point loop on one core and on all cores, and a matrix multiplication (GFLOPS).
 
 **macOS (Terminal)**
 
 ```sh
-m=$(sysctl -n machdep.cpu.brand_string | tr -d '"\\'); g=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}' | tr -d '"\\'); while sleep 5; do c=$(sysctl -n hw.ncpu); l=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}'); t=$(($(sysctl -n hw.memsize)/1048576)); f=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}'); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"model\":\"$m\",\"gpu\":\"$g\",\"cores\":$c,\"load\":$l,\"totalMb\":$t,\"freeMb\":$f}" http://127.0.0.1:4191/api/host-stats >/dev/null; done
+m=$(sysctl -n machdep.cpu.brand_string | tr -d '"\\'); g=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}' | tr -d '"\\'); while sleep 5; do c=$(sysctl -n hw.ncpu); l=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}'); t=$(($(sysctl -n hw.memsize)/1048576)); f=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}'); k=$(df -Pk /System/Volumes/Data | awk 'END{printf "\"diskFreeGb\":%d,\"diskTotalGb\":%d", $4/1048576, $2/1048576}'); curl -s -m 4 -X POST -H 'content-type: application/json' -d "{\"model\":\"$m\",\"gpu\":\"$g\",\"cores\":$c,\"load\":$l,\"totalMb\":$t,\"freeMb\":$f,$k}" http://127.0.0.1:4191/api/host-stats >/dev/null; done
 ```
 
 **Linux (terminal)**
@@ -77,5 +79,5 @@ m=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo | tr -d '"\\'); g=$
 **Windows (PowerShell)**
 
 ```powershell
-while($true){$o=Get-CimInstance Win32_OperatingSystem;$p=Get-CimInstance Win32_Processor;$b=@{model=($p|Select-Object -First 1).Name;gpu=(Get-CimInstance Win32_VideoController|Select-Object -First 1).Name;cores=($p|Measure-Object NumberOfLogicalProcessors -Sum).Sum;cpuPercent=($p|Measure-Object LoadPercentage -Average).Average;totalMb=[int]($o.TotalVisibleMemorySize/1024);freeMb=[int]($o.FreePhysicalMemory/1024)}|ConvertTo-Json -Compress;try{Invoke-RestMethod http://127.0.0.1:4191/api/host-stats -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 4|Out-Null}catch{};Start-Sleep 5}
+while($true){$o=Get-CimInstance Win32_OperatingSystem;$p=Get-CimInstance Win32_Processor;$d=Get-PSDrive C;$b=@{model=($p|Select-Object -First 1).Name;gpu=(Get-CimInstance Win32_VideoController|Select-Object -First 1).Name;cores=($p|Measure-Object NumberOfLogicalProcessors -Sum).Sum;cpuPercent=($p|Measure-Object LoadPercentage -Average).Average;totalMb=[int]($o.TotalVisibleMemorySize/1024);freeMb=[int]($o.FreePhysicalMemory/1024);diskFreeGb=[int]($d.Free/1GB);diskTotalGb=[int](($d.Free+$d.Used)/1GB)}|ConvertTo-Json -Compress;try{Invoke-RestMethod http://127.0.0.1:4191/api/host-stats -Method Post -ContentType 'application/json' -Body $b -TimeoutSec 4|Out-Null}catch{};Start-Sleep 5}
 ```

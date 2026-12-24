@@ -297,7 +297,7 @@ export function parseHostStats(body) {
   const load = n(body.load, 1e5);
   const busy = percent !== null ? (percent / 100) * cores : Math.min(load || 0, cores);
   const name = (v) => String(v || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 120);
-  return { model: name(body.model), gpu: name(body.gpu), cores, totalMb, freeMb: Math.min(Math.round(n(body.freeMb, 1e9) || 0), totalMb), busyCores: Math.round(busy * 10) / 10 };
+  return { model: name(body.model), gpu: name(body.gpu), cores, totalMb, freeMb: Math.min(Math.round(n(body.freeMb, 1e9) || 0), totalMb), busyCores: Math.round(busy * 10) / 10, diskFreeGb: n(body.diskFreeGb, 1e6), diskTotalGb: n(body.diskTotalGb, 1e6) };
 }
 
 // Measured once per start, in separate processes, before jobs have arrived.
