@@ -1,20 +1,20 @@
 # Resource & Subscription Telemetry Protocol
 
-Ehdotus kevyeen laajennukseen Remote Unlimitedin olemassa olevaan `hello`- ja `pong`-protokollaan (`agent/src/index.js`, 20 sekunnin heartbeat). Näin relay näkee jokaisesta yhdistetystä nodesta sekä **kapasiteetin** että **reaaliaikaisen käytön** ilman uusia WebSocket-yhteyksiä tai inbound-portteja.
+A proposed light extension to Remote Unlimited's existing `hello` and `pong` protocol (`agent/src/index.js`, 20-second heartbeat). The relay sees both the **capacity** and the **live usage** of every connected node without new WebSocket connections or inbound ports.
 
-## 1. `hello`-viesti (yhteyden avauksessa)
+## 1. The `hello` message (when the connection opens)
 
-Lisätään kentät `nodeKind`, `resources` ja `subscriptions`:
+Adds the fields `nodeKind`, `resources` and `subscriptions`:
 
 ```json
 {
   "t": "hello",
   "agentId": "node-...",
-  "label": "Matti-Desktop",
+  "label": "Alex-Desktop",
   "nodeKind": "contributor",
   "resources": {
     "capturedAt": "2026-12-24T09:00:00.000Z",
-    "hostname": "matti-pc",
+    "hostname": "alex-pc",
     "platform": "linux 6.8.0",
     "arch": "x64",
     "cpu": {
@@ -55,29 +55,29 @@ Lisätään kentät `nodeKind`, `resources` ja `subscriptions`:
 }
 ```
 
-## 2. `pong`-viesti (resurssit **enintään 1× minuutissa**)
+## 2. The `pong` message (resources **at most once a minute**)
 
-Itse `ping` → `pong` -yhteystarkistus kulkee edelleen 20 s välein, mutta **`resources`- ja levytilatiedot (`du -sk` `/data` + `/workspace`) mitataan ja lähetetään korkeintaan kerran minuutissa** (`intervalSec: 60`), jotta kuorma pysyy minimaalisena:
+The `ping` → `pong` liveness check still runs every 20 s, but **`resources` and disk usage (`du -sk` of `/data` + `/workspace`) are measured and sent at most once a minute** (`intervalSec: 60`), to keep the overhead minimal:
 
 ```json
 {
   "t": "pong",
   "sourceAt": 1766566800000,
-  "resources": { "...sama muoto kuin /api/resources..." },
+  "resources": { "...same shape as /api/resources..." },
   "subscriptions": [
     { "id": "claude", "installed": true, "signedIn": true }
   ]
 }
 ```
 
-## 3. Mitä Remote Unlimited voi tehdä tällä tiedolla
+## 3. What Remote Unlimited can do with this data
 
-1. **Machines / Nodes -näkymä**: näyttää jokaisen noden CPU-ytimet, RAMin (käytetty / vapaa / rajoittamaton), kuorman ja vapaan levytilan.
-2. **Työnohjaus (scheduling)**: ohjaa raskaat RAM/CPU-tehtävät nodelle, jolla on eniten vapaata muistia ja matalin kuorma.
-3. **Tilauspohjainen reititys**: jos nodella ei ole AI-tilauksia (`signedIn: false`), se kelpaa silti kaikkeen laskentaan (testit, buildit, indeksointi, dataprosessointi). AI-turnit ohjataan vain nodeille, joilla tarvittava tilaus on kirjautuneena.
-4. **Oma suojaus**: käyttäjä voi halutessaan asettaa pehmeän katon (`configuredCapPercent` / `configuredCapMb`) konffisivulta tai kovan Docker-rajan (`cpus`, `mem_limit`).
+1. **Machines / Nodes view**: shows each node's CPU cores, RAM (used / free / unlimited), load and free disk space.
+2. **Scheduling**: sends heavy RAM/CPU work to the node with the most free memory and the lowest load.
+3. **Subscription-based routing**: a node with no AI subscription (`signedIn: false`) still takes any compute work (tests, builds, indexing, data processing). AI turns go only to nodes signed in to the subscription they need.
+4. **The owner's own protection**: they can set a soft cap (`configuredCapPercent` / `configuredCapMb`) on the admin page or a hard Docker limit (`cpus`, `mem_limit`).
 
-## 4. Yhteensopivuus
+## 4. Compatibility
 
-- Taaksepäin yhteensopiva: vanhat agentit eivät lähetä `resources`/`subscriptions`-kenttiä, joten relay käsittelee puuttuvat arvot `null`:ina.
-- Sama rakenne löytyy jo valmiina tämän repon paikallisesta rajapinnasta: `GET http://localhost:4190/api/resources`.
+- Backwards compatible: old agents send no `resources`/`subscriptions` fields, so the relay treats missing values as `null`.
+- The same structure is already served by this repository's local API: `GET http://localhost:4190/api/resources`.

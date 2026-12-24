@@ -1,25 +1,25 @@
 # Docker (`rct-node`)
 
-`docker/`-hakemistossa on lukittu, läpinäkyvä Docker-ajoympäristö kolmella pienellä kontilla:
+`docker/` holds a locked-down, transparent Docker environment made of three small containers:
 
-| Kontti | Rooli | Verkko |
+| Container | Role | Network |
 |---|---|---|
-| `rct-node` | Itse laskentanode (ei rootia, `cap_drop: ALL`, `read_only`, `pids_limit: 256`, ei host-mountteja) | **Vain** `sandbox_internal` (`internal: true`) — ei suoraa pääsyä kotiverkkoon tai internetiin |
-| `egress-proxy` | Läpinäkyvä Squid-allowlist-proxy ([`squid.conf`](./squid.conf), [`egress-allowlist.txt`](./egress-allowlist.txt)) | `sandbox_internal` + `egress_out` — estää kaikki LAN-osoitteet ja listaamattomat domainit |
-| `ui-bridge` | Kapea `socat`-silta hallintasivulle (`127.0.0.1:4190`) | `sandbox_internal` + `ui_host` |
+| `rct-node` | The compute node (no root, `cap_drop: ALL`, `read_only`, `pids_limit: 256`, no host mounts) | `sandbox_internal` **only** (`internal: true`) — no direct access to the home network or the internet |
+| `egress-proxy` | Transparent Squid allowlist proxy ([`squid.conf`](./squid.conf), [`egress-allowlist.txt`](./egress-allowlist.txt)) | `sandbox_internal` + `egress_out` — blocks all LAN addresses and unlisted domains |
+| `ui-bridge` | Narrow `socat` bridge to the admin page (`127.0.0.1:4190`) | `sandbox_internal` + `ui_host` |
 
-## 1. Suositeltu tapa: Docker Compose (estää myös kotiverkon)
+## 1. Recommended: Docker Compose (also blocks your home network)
 
 ```bash
-./docker/start.sh    # käynnistää kaikki kolme konttia ja avaa http://localhost:4190
-./docker/stop.sh     # pysäyttää kaiken
+./docker/start.sh    # starts all three containers and opens http://localhost:4190
+./docker/stop.sh     # stops everything
 ```
 
-> **Pelkkä laskenta ilman AI-tilauksia?** Kommentoi AI-domainit pois tiedostosta [`egress-allowlist.txt`](./egress-allowlist.txt), jolloin kontti ei voi ottaa yhteyttä mihinkään muuhun kuin Remote Unlimitediin (`.quantitative.fi`).
+> **Compute only, no AI subscriptions?** Comment out the AI domains in [`egress-allowlist.txt`](./egress-allowlist.txt); the container can then reach nothing but Remote Unlimited (`.quantitative.fi`).
 
-## 2. Yhden komennon pikakäynnistys (valmis GHCR-image)
+## 2. One-command start (prebuilt GHCR image)
 
-Jos haluat käynnistää pelkän `rct-node`-kontin ilman kloonausta (huom: ilman Composea kotiverkon egress-suodatusta ei ole mukana):
+To start only the `rct-node` container without cloning (note: without Compose there is no egress filtering of your home network):
 
 ```bash
 docker run -d --name rct-node --restart unless-stopped \
@@ -32,31 +32,28 @@ docker run -d --name rct-node --restart unless-stopped \
   ghcr.io/sebthedoc/rct-node:latest
 ```
 
-> **Digest-kiinnitys (`@sha256:...`):** Jos haluat varmistaa ettei image muutu koskaan huomaamatta, käytä `:latest`-tagin sijaan GitHub Actions -yhteenvedon `@sha256:...`-tiivistettä. Voit myös tarkistaa alkuperän komennolla:
-> ```bash
-> gh attestation verify oci://ghcr.io/sebthedoc/rct-node:latest --owner sebthedoc
-> ```
+> **Digest pinning (`@sha256:...`):** to make sure the image never changes unnoticed, use the `@sha256:...` digest from the GitHub Actions summary instead of the `:latest` tag.
 >
-> **Private repo:** Niin kauan kuin repo ja GHCR-paketti ovat yksityisiä, lataaminen vaatii ensin `docker login ghcr.io`.
+> **Private repository:** as long as the repository and the GHCR package are private, pulling requires `docker login ghcr.io` first.
 
-## 3. Todista itse, että LAN on estetty
+## 3. Prove to yourself that the LAN is blocked
 
-Kun `./docker/start.sh` on päällä:
+With `./docker/start.sh` running:
 
 ```bash
-# 1. Kotiverkon reititin / sisäverkko — PITÄÄ EPÄONNISTUA
-docker exec rct-node curl -m 5 -sS -o /dev/null -w "%{http_code}\n" http://192.168.1.1 || echo "ESTETTY (OK)"
+# 1. Home router / internal network — MUST FAIL
+docker exec rct-node curl -m 5 -sS -o /dev/null -w "%{http_code}\n" http://192.168.1.1 || echo "BLOCKED (OK)"
 
-# 2. Listaamaton ulkoinen domain — PITÄÄ EPÄONNISTUA (403)
+# 2. Unlisted external domain — MUST FAIL (403)
 docker exec rct-node curl -m 5 -sS -o /dev/null -w "%{http_code}\n" https://example.com
 
-# 3. Allowlistissa oleva relay — PITÄÄ SALLIA
+# 3. Allowlisted relay — MUST PASS
 docker exec rct-node curl -m 5 -sS -o /dev/null -w "%{http_code}\n" https://remote.quantitative.fi
 ```
 
-## Pysäytys ja tyhjennys
+## Stopping and wiping
 
 ```bash
 ./docker/stop.sh
-docker volume rm docker_rct-node-data   # valinnainen: poistaa myös tallennetut asetukset
+docker volume rm docker_rct-node-data   # optional: also removes the saved settings
 ```

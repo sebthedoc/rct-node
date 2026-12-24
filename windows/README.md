@@ -1,33 +1,33 @@
-# Windows (ilman Docker Desktopia)
+# Windows (without Docker Desktop)
 
-Tämä hakemisto ajaa `rct-node`:n lukitussa **WSL2 Linux-VM:ssä** (Hyper-V-pohjainen virtualisointi) — ilman Docker Desktopin asennusta.
+This directory runs `rct-node` in a locked-down **WSL2 Linux VM** (Hyper-V virtualisation) — no Docker Desktop install needed.
 
-## Kertavalmistelu
+## One-time setup
 
-1. Asenna WSL2 (PowerShell ylläpitäjänä, kerran):
+1. Install WSL2 (PowerShell as administrator, once):
    ```powershell
    wsl --install --no-distribution
    ```
-2. Vie lukittu `rct-node` OCI-kuva `rootfs.tar`-tiedostoksi (esim. julkaisusta tai build-koneelta) ja tuo se erillisenä sandboxina:
+2. Export the locked-down `rct-node` OCI image to a `rootfs.tar` file (for example from a release or a build machine) and import it as a separate sandbox:
    ```powershell
    mkdir "$env:LOCALAPPDATA\rct-node"
    wsl --import rct-node "$env:LOCALAPPDATA\rct-node" .\rct-node-rootfs.tar --version 2
    ```
 
-## Käynnistys ja pysäytys
+## Start and stop
 
 ```powershell
-.\windows\start.ps1          # lukitsee wsl.conf:in, käynnistää ja avaa http://localhost:4190
-.\windows\stop.ps1           # pysäyttää sandboxin
-.\windows\stop.ps1 -Wipe     # poistaa koko sandboxin levyineen
+.\windows\start.ps1          # locks wsl.conf, starts and opens http://localhost:4190
+.\windows\stop.ps1           # stops the sandbox
+.\windows\stop.ps1 -Wipe     # deletes the whole sandbox and its disk
 ```
 
-## Miten tämä on lukittu (tarkista `start.ps1`)
+## How it is locked down (check `start.ps1`)
 
-Skripti pakottaa `/etc/wsl.conf`-tiedostoon seuraavat rajoitukset **ennen käynnistystä**:
-- `automount.enabled = false` → Windows-levyjä (`C:\`, `/mnt/c`) **ei liitetä** sandboxiin.
-- `interop.enabled = false` → Linux ei pysty käynnistämään yhtään Windows-`.exe`-ohjelmaa.
-- `appendWindowsPath = false` → Windowsin `PATH` ei vuoda sandboxiin.
-- Ajetaan ei-root-käyttäjänä (`node`, UID 1000).
+The script writes these restrictions into `/etc/wsl.conf` **before starting**:
+- `automount.enabled = false` → Windows drives (`C:\`, `/mnt/c`) are **not mounted** in the sandbox.
+- `interop.enabled = false` → Linux cannot start any Windows `.exe`.
+- `appendWindowsPath = false` → the Windows `PATH` does not leak into the sandbox.
+- Runs as a non-root user (`node`, UID 1000).
 
-> Vaihtoehtoisesti Windowsilla toimii myös [`docker/`](../docker/) (Docker Desktop).
+> [`docker/`](../docker/) (Docker Desktop) also works on Windows.

@@ -1,24 +1,24 @@
-# Linux (ilman Docker-daemonia)
+# Linux (without the Docker daemon)
 
-Tämä hakemisto ajaa saman `rct-node` OCI-imagen kevyessä **microVM:ssä** Linuxin **KVM**:n ja `libkrun`/`krunvm`:n päällä.
+This directory runs the same `rct-node` OCI image in a lightweight **microVM** on Linux **KVM** with `libkrun` / `krunvm`.
 
-## Käynnistys ja pysäytys (KVM + krunvm)
+## Start and stop (KVM + krunvm)
 
 ```bash
-./linux/start.sh          # käynnistää microVM:n ja avaa http://localhost:4190
-./linux/stop.sh           # pysäyttää VM:n
-./linux/stop.sh --wipe    # poistaa VM:n ja kaiken sen sisällä olleen
+./linux/start.sh          # starts the microVM and opens http://localhost:4190
+./linux/stop.sh           # stops the VM
+./linux/stop.sh --wipe    # deletes the VM and everything inside it
 ```
 
-## Valinnaiset rajat
+## Optional limits
 
 ```bash
 RCT_CPUS=8 RCT_MEM_MB=16384 ./linux/start.sh
 ```
 
-## Jos `/dev/kvm` ei ole käytettävissä
+## If `/dev/kvm` is not available
 
-Voit ajaa saman imagen **rootless Podmanilla** ilman daemonia:
+You can run the same image with **rootless Podman**, without a daemon:
 
 ```bash
 podman run --rm -it \
@@ -29,11 +29,11 @@ podman run --rm -it \
   ghcr.io/sebthedoc/rct-node:latest
 ```
 
-Tai käytä [`docker/`](../docker/)-hakemistoa.
+Or use the [`docker/`](../docker/) directory.
 
-## Turvallisuustarkistus
+## Security check
 
-Avaa [`start.sh`](./start.sh) — se on alle 55 riviä:
-- **Ei `--volume`-vipua** → isäntäkoneen tiedostot eivät näy VM:n sisällä.
-- **Erillinen Linux-kernel (KVM)** → oikea hypervisor-eristys.
-- **`./linux/stop.sh --wipe`** tuhoaa koko VM:n levyineen.
+Open [`start.sh`](./start.sh) — it is under 55 lines:
+- **No `--volume` flag** → host files are not visible inside the VM.
+- **Separate Linux kernel (KVM)** → real hypervisor isolation.
+- **`./linux/stop.sh --wipe`** destroys the whole VM and its disk.

@@ -8,11 +8,11 @@ param(
 $ErrorActionPreference = "Stop"
 
 if ($Wipe) {
-  Write-Host "Poistetaan WSL2-sandbox '$DistroName' kokonaan..."
+  Write-Host "Deleting WSL2 sandbox '$DistroName'..."
   wsl.exe --unregister $DistroName
-  Write-Host "Sandbox '$DistroName' poistettu (puhdas aloitus seuraavalla kerralla)."
+  Write-Host "Sandbox '$DistroName' deleted (clean start next time)."
 } else {
-  Write-Host "Pysaytetaan WSL2-sandbox '$DistroName'..."
+  Write-Host "Stopping WSL2 sandbox '$DistroName'..."
   wsl.exe --terminate $DistroName
-  Write-Host "Pysaytetty. Tyhjentaaksesi kokonaan, aja: .\windows\stop.ps1 -Wipe"
+  Write-Host "Stopped. To wipe it completely, run: .\windows\stop.ps1 -Wipe"
 }

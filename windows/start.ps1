@@ -13,8 +13,8 @@ param(
 $ErrorActionPreference = "Stop"
 
 if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
-  Write-Host "WSL2 ei ole asennettuna."
-  Write-Host "Asenna se (kerran) PowerShellissa yllapitajana: wsl --install --no-distribution"
+  Write-Host "WSL2 is not installed."
+  Write-Host "Install it (once) in PowerShell as administrator: wsl --install --no-distribution"
   exit 1
 }
 
@@ -22,8 +22,8 @@ if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
 $existing = (wsl.exe --list --quiet 2>$null) -split "`r?`n" | Where-Object { $_ -and $_.Trim() -eq $DistroName }
 
 if (-not $existing) {
-  Write-Host "WSL2-sandboxia '$DistroName' ei ole viela tuotu."
-  Write-Host "Katso windows/README.md: tuo lukittu juurikuva (rootfs.tar) komennolla:"
+  Write-Host "The WSL2 sandbox '$DistroName' has not been imported yet."
+  Write-Host "See windows/README.md: import the locked-down root image (rootfs.tar) with:"
   Write-Host "  wsl --import $DistroName `$env:LOCALAPPDATA\rct-node .\rct-node-rootfs.tar --version 2"
   exit 1
 }
@@ -42,7 +42,7 @@ appendWindowsPath = false
 default = node
 "@
 
-Write-Host "Varmistetaan lukittu /etc/wsl.conf sandboxissa '$DistroName'..."
+Write-Host "Enforcing locked-down /etc/wsl.conf in sandbox '$DistroName'..."
 wsl.exe -d $DistroName -u root -- sh -c "cat > /etc/wsl.conf <<'EOF'
 $wslConf
 EOF"
@@ -50,6 +50,6 @@ EOF"
 # Restart distro once so automount/interop settings take effect immediately
 wsl.exe --terminate $DistroName | Out-Null
 
-Write-Host "Kaynnistetaan rct-node sandboxissa '$DistroName'..."
+Write-Host "Starting rct-node in sandbox '$DistroName'..."
 Start-Process "http://localhost:$Port" | Out-Null
 wsl.exe -d $DistroName -u node -- env RCT_CONFIG_PORT=$Port /app/entrypoint.sh

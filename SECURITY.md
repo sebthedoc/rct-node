@@ -1,44 +1,44 @@
-# Turvallisuus ja läpinäkyvyys (Audit-opas)
+# Security and transparency (audit guide)
 
-Tämän repon periaate on **mahdollisimman pieni ja helposti tarkistettava koodi**. Voit lukea koko repon läpi muutamassa minuutissa ja varmistaa, ettei missään ole piilotettua host-pääsyä tai epämääräistä verkkoliikennettä.
+The principle of this repository is **as little code as possible, easy to check**. You can read the whole repository in a few minutes and confirm that there is no hidden host access or unexplained network traffic.
 
-## Mitä tämä projekti EI koskaan tee
+## What this project NEVER does
 
-- **Ei jaa isäntäkoneen kansioita** (ei `~/Documents`, ei `~/.ssh`, ei selaimen profiileja, ei `/mnt/c`).
-- **Ei käytä host-verkkoa** eikä avaa portteja internetiin (vain `127.0.0.1:4190` paikallista hallintasivua varten).
-- **Ei aja rootina** Docker-kontissa (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` juurijärjestelmä, `pids_limit: 256`).
-- **Estää kotiverkon Docker Composessa** (`sandbox_internal` on `internal: true`, kaikki ulos menevä liikenne kulkee `egress-proxy`:n ja [`docker/egress-allowlist.txt`](./docker/egress-allowlist.txt):n läpi).
-- **Ei sisällä ulkoisia npm-riippuvuuksia** hallintasivussa (`config-ui/server.mjs` käyttää vain Node.js:n sisäänrakennettuja moduuleja).
-- **Ei vaadi AI-tilauksia** — kone voi jakaa pelkkää laskentatehoa.
+- **It does not share host directories** (no `~/Documents`, no `~/.ssh`, no browser profiles, no `/mnt/c`).
+- **It does not use the host network** or open ports to the internet (only `127.0.0.1:4190` for the local admin page).
+- **It does not run as root** in the Docker container (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` root filesystem, `pids_limit: 256`).
+- **It blocks your home network under Docker Compose** (`sandbox_internal` is `internal: true`; all outbound traffic goes through `egress-proxy` and [`docker/egress-allowlist.txt`](./docker/egress-allowlist.txt)).
+- **It has no external npm dependencies** in the admin page (`config-ui/server.mjs` uses only Node.js built-in modules).
+- **It does not require AI subscriptions** — a machine can share compute alone.
 
-## Miten kukin alusta eristää ajon
+## How each platform isolates the run
 
-| Alusta | Eristysmekanismi | Varmista itse |
+| Platform | Isolation | Check it yourself |
 |---|---|---|
-| **Docker Compose** ([`docker/`](./docker/)) | `internal: true` verkko + Squid egress allowlist (estää LANin & listaamattomat domainit), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 256`, ei bind-mountteja | Katso `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
-| **macOS** ([`mac/`](./mac/)) | `krunvm` / `libkrun` **microVM** (Applen `Hypervisor.framework`, erillinen kernel, ei `--volume`-vipua) | Katso `mac/start.sh` |
-| **Linux** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, erillinen kernel, ei `--volume`-vipua) | Katso `linux/start.sh` |
-| **Windows** ([`windows/`](./windows/)) | WSL2-VM (Hyper-V), jossa `automount.enabled = false`, `interop.enabled = false`, `appendWindowsPath = false` | Katso `windows/start.ps1` |
+| **Docker Compose** ([`docker/`](./docker/)) | `internal: true` network + Squid egress allowlist (blocks the LAN and unlisted domains), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 256`, no bind mounts | Read `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
+| **macOS** ([`mac/`](./mac/)) | `krunvm` / `libkrun` **microVM** (Apple `Hypervisor.framework`, separate kernel, no `--volume` flag) | Read `mac/start.sh` |
+| **Linux** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, separate kernel, no `--volume` flag) | Read `linux/start.sh` |
+| **Windows** ([`windows/`](./windows/)) | WSL2 VM (Hyper-V) with `automount.enabled = false`, `interop.enabled = false`, `appendWindowsPath = false` | Read `windows/start.ps1` |
 
-## Image-alkuperän tarkistus (Supply chain)
+## Verifying where the image came from (supply chain)
 
-GitHub Actions (`.github/workflows/docker-image.yml`) tuottaa jokaiselle julkaistulle GHCR-imagelle **SLSA build provenance -attestaation** ja tulostaa muuttumattoman `@sha256:...`-tiivisteen:
+GitHub Actions (`.github/workflows/docker-image.yml`) prints the immutable `@sha256:...` digest of every published GHCR image. A **SLSA build provenance attestation** is added only when the repository is public (GitHub does not offer it for user-owned private repositories), so the command below works only then:
 
 ```bash
 gh attestation verify oci://ghcr.io/sebthedoc/rct-node:latest --owner sebthedoc
 ```
 
-## Nopea tarkistus ennen käynnistystä
+## Quick check before starting
 
 ```bash
-# Tarkista, että missään skriptissä ei jaeta kotikansioita tai ajeta privileged-tilassa
+# No script shares home directories or runs privileged
 grep -rnE "/Users|/home|/mnt/c|network_mode|privileged" docker/ mac/ linux/ windows/ config-ui/
 
-# Tarkista config-ui:n riippuvuudet (vain node:* sisäänrakennetut)
+# config-ui dependencies (node:* built-ins only)
 grep -n "import " config-ui/server.mjs
 ```
 
-## Sandboxin täydellinen tyhjennys
+## Removing the sandbox completely
 
 - Docker: `./docker/stop.sh && docker volume rm docker_rct-node-data`
 - macOS: `./mac/stop.sh --wipe`

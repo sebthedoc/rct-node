@@ -5,22 +5,22 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PORT="${RCT_CONFIG_PORT:-4190}"
 
 if ! command -v docker >/dev/null 2>&1; then
-  echo "Docker ei ole asennettuna."
-  echo "Jos et halua asentaa Dockeria, katso:"
+  echo "Docker is not installed."
+  echo "If you don't want to install Docker, see:"
   echo "  - mac/README.md     (microVM: krunvm / libkrun)"
   echo "  - linux/README.md   (microVM: krunvm / libkrun + KVM)"
-  echo "  - windows/README.md (WSL2 lukitulla konffilla)"
+  echo "  - windows/README.md (WSL2 with a locked-down config)"
   exit 1
 fi
 
-echo "Käynnistetään rct-node (Docker, lukittu sandbox)..."
+echo "Starting rct-node (Docker, locked-down sandbox)..."
 docker compose -f "${SCRIPT_DIR}/docker-compose.yml" up -d --build
 
 URL="http://localhost:${PORT}"
 echo ""
-echo "rct-node on käynnissä!"
-echo "Konfigurointi ja tila: ${URL}"
-echo "Pysäytys: ./docker/stop.sh"
+echo "rct-node is running!"
+echo "Settings and status: ${URL}"
+echo "Stop with: ./docker/stop.sh"
 
 if command -v open >/dev/null 2>&1; then
   open "$URL" >/dev/null 2>&1 || true

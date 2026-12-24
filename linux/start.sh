@@ -15,14 +15,14 @@ CPUS="${RCT_CPUS:-$(nproc 2>/dev/null || echo 4)}"
 MEM_MB="${RCT_MEM_MB:-}"
 
 if ! command -v krunvm >/dev/null 2>&1; then
-  echo "krunvm ei ole asennettuna."
-  echo "Katso linux/README.md (vaihtoehdot: krunvm+KVM, rootless Podman tai docker/)."
+  echo "krunvm is not installed."
+  echo "See linux/README.md (options: krunvm+KVM, rootless Podman or docker/)."
   exit 1
 fi
 
 if [ ! -e /dev/kvm ]; then
-  echo "/dev/kvm ei ole käytettävissä tässä koneessa."
-  echo "Käytä Docker- tai rootless Podman -vaihtoehtoa (katso linux/README.md)."
+  echo "/dev/kvm is not available on this machine."
+  echo "Use Docker or rootless Podman instead (see linux/README.md)."
   exit 1
 fi
 
@@ -32,8 +32,8 @@ if [ -z "$MEM_MB" ]; then
 fi
 
 if ! krunvm list | grep -q "^${VM_NAME}$"; then
-  echo "Luodaan microVM '${VM_NAME}' imagesta ${IMAGE} (${CPUS} CPU, ${MEM_MB} MB RAM)..."
-  echo "Huom: isäntäkoneen kansioita EI jaeta VM:ään."
+  echo "Creating microVM '${VM_NAME}' from image ${IMAGE} (${CPUS} CPU, ${MEM_MB} MB RAM)..."
+  echo "Note: host directories are NOT shared with the VM."
   krunvm create "$IMAGE" \
     --name "$VM_NAME" \
     --cpus "$CPUS" \
@@ -41,8 +41,8 @@ if ! krunvm list | grep -q "^${VM_NAME}$"; then
     --port "${PORT}:4190"
 fi
 
-echo "Käynnistetään microVM '${VM_NAME}'..."
-echo "Konfigurointi ja tila: http://localhost:${PORT}"
+echo "Starting microVM '${VM_NAME}'..."
+echo "Settings and status: http://localhost:${PORT}"
 if command -v xdg-open >/dev/null 2>&1; then
   xdg-open "http://localhost:${PORT}" >/dev/null 2>&1 || true
 fi

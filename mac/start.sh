@@ -17,8 +17,8 @@ CPUS="${RCT_CPUS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 MEM_MB="${RCT_MEM_MB:-}"
 
 if ! command -v krunvm >/dev/null 2>&1; then
-  echo "krunvm ei ole asennettuna."
-  echo "Asenna se Homebrew'lla (katso mac/README.md):"
+  echo "krunvm is not installed."
+  echo "Install it with Homebrew (see mac/README.md):"
   echo "  brew tap slp/krun && brew install krunvm"
   exit 1
 fi
@@ -30,8 +30,8 @@ if [ -z "$MEM_MB" ]; then
 fi
 
 if ! krunvm list | grep -q "^${VM_NAME}$"; then
-  echo "Luodaan microVM '${VM_NAME}' imagesta ${IMAGE} (${CPUS} CPU, ${MEM_MB} MB RAM)..."
-  echo "Huom: isäntäkoneen kansioita EI jaeta VM:ään."
+  echo "Creating microVM '${VM_NAME}' from image ${IMAGE} (${CPUS} CPU, ${MEM_MB} MB RAM)..."
+  echo "Note: host directories are NOT shared with the VM."
   krunvm create "$IMAGE" \
     --name "$VM_NAME" \
     --cpus "$CPUS" \
@@ -39,7 +39,7 @@ if ! krunvm list | grep -q "^${VM_NAME}$"; then
     --port "${PORT}:4190"
 fi
 
-echo "Käynnistetään microVM '${VM_NAME}'..."
-echo "Konfigurointi ja tila: http://localhost:${PORT}"
+echo "Starting microVM '${VM_NAME}'..."
+echo "Settings and status: http://localhost:${PORT}"
 open "http://localhost:${PORT}" >/dev/null 2>&1 || true
 exec krunvm start "$VM_NAME"

@@ -319,7 +319,7 @@ const server = http.createServer(async (req, res) => {
       const current = readConfig();
       const joined = body.joinToken ? decodeJoinToken(body.joinToken) : null;
       if (body.joinToken && !joined) {
-        return sendJson(res, 400, { ok: false, error: 'Virheellinen rctswarm_-kutsutoken.' });
+        return sendJson(res, 400, { ok: false, error: 'Invalid rctswarm_ join token.' });
       }
       const updated = writeConfig({
         serverUrl: joined?.serverUrl ?? body.serverUrl ?? current.serverUrl,

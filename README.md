@@ -1,48 +1,49 @@
 # rct-node — Remote Unlimited Compute Node
 
-Kevyt, eristetty ja täysin läpinäkyvä laskentanode, jonka kuka tahansa voi käynnistää omalla koneellaan antaakseen **CPU:ta ja RAMia** (ja halutessaan omia AI-tilauksiaan) **Remote Unlimitedin** käyttöön.
+A lightweight, isolated and fully transparent compute node that anyone can run on their own machine to give **CPU and RAM** (and, if they want, their own AI subscriptions) to **Remote Unlimited**.
 
-- **Yksi OCI/Docker-image, neljä helppoa tapaa ajaa** — valitse omasi alta.
-- **Vain ulospäin soittava** — ei portinohjauksia, ei kiinteää IP:tä.
-- **Ei AI-tilauspakkoa** — kone auttaa pelkällä CPU:lla ja RAMilla.
-- **Avoin & tarkistettava** — jokainen käynnistysskripti on pieni (~30–60 riviä). Katso [SECURITY.md](./SECURITY.md).
+- **One OCI/Docker image, four easy ways to run it** — pick yours below.
+- **Outbound only** — no port forwarding, no static IP.
+- **No AI subscription required** — a machine helps with CPU and RAM alone.
+- **Open and auditable** — every start script is small (~30–60 lines). See [SECURITY.md](./SECURITY.md).
 
-## Hakemistorakenne
+## Layout
 
-| Hakemisto | Kenelle | Sandbox | Käynnistys |
+| Directory | For whom | Sandbox | Start |
 |---|---|---|---|
-| [`docker/`](./docker/) | Jos Docker on jo käytössä | Lukittu kontti (`cap_drop: ALL`, `read_only`, ei host-mountteja, ei rootia) | `./docker/start.sh` |
-| [`mac/`](./mac/) | macOS **ilman Docker Desktopia** | `krunvm` / `libkrun` microVM (`Hypervisor.framework`) | `./mac/start.sh` |
-| [`linux/`](./linux/) | Linux **ilman Docker-daemonia** | `krunvm` / `libkrun` microVM (`KVM`) tai rootless Podman | `./linux/start.sh` |
-| [`windows/`](./windows/) | Windows **ilman Docker Desktopia** | Lukittu WSL2-VM (`automount=false`, `interop=false`) | `.\windows\start.ps1` |
-| [`config-ui/`](./config-ui/) | Yhteinen paikallinen hallintasivu | Sidottu vain `127.0.0.1:4190` | Automaattisesti |
+| [`docker/`](./docker/) | You already use Docker | Locked-down container (`cap_drop: ALL`, `read_only`, no host mounts, no root) | `./docker/start.sh` |
+| [`mac/`](./mac/) | macOS **without Docker Desktop** | `krunvm` / `libkrun` microVM (`Hypervisor.framework`) | `./mac/start.sh` |
+| [`linux/`](./linux/) | Linux **without the Docker daemon** | `krunvm` / `libkrun` microVM (`KVM`) or rootless Podman | `./linux/start.sh` |
+| [`windows/`](./windows/) | Windows **without Docker Desktop** | Locked-down WSL2 VM (`automount=false`, `interop=false`) | `.\\windows\\start.ps1` |
+| [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4190` only | Automatic |
 
-## Pika-aloitus
+## Quick start
 
-### Docker-käyttäjälle (yksi komento, valmis image)
+### With Docker (prebuilt image)
 
 ```bash
 docker run -d --name rct-node --restart unless-stopped \
   --user 1000:1000 \
   --cap-drop=ALL --security-opt no-new-privileges:true \
-  --read-only --tmpfs /tmp:size=256m,noexec,nosuid --tmpfs /workspace:size=2g,nosuid \
+  --read-only --pids-limit 256 \
+  --tmpfs /tmp:size=256m,noexec,nosuid --tmpfs /workspace:size=2g,nosuid \
   -p 127.0.0.1:4190:4190 \
   -v rct-node-data:/data \
   ghcr.io/sebthedoc/rct-node:latest
 ```
 
-Avaa **http://localhost:4190**. (Huom: multi-arch `amd64`+`arm64`-kuva rakentuu GitHub Actionsissa osoitteeseen `ghcr.io/sebthedoc/rct-node:latest`; katso [`docker/README.md`](./docker/README.md) yksityisen/julkisen paketin huomio.)
+Open **http://localhost:4190**. While the package is private, run `docker login ghcr.io` first. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; see [`docker/README.md`](./docker/README.md).
 
-### Reposta / ilman Dockeria
+### From the repository / without Docker
 
-1. Valitse oma hakemistosi (`docker/`, `mac/`, `linux/` tai `windows/`) ja aja sen käynnistysskripti.
-2. Avaa **http://localhost:4190**.
-3. Näet reaaliaikaisen CPU-, RAM-, load- ja levytilakäytön, voit asettaa yhteyden ja (halutessasi) kirjautua omiin tekoälytilauksiisi.
+1. Pick your directory (`docker/`, `mac/`, `linux/` or `windows/`) and run its start script.
+2. Open **http://localhost:4190**.
+3. You see live CPU, RAM, load and disk usage, you can set up the connection and (if you want) sign in to your own AI subscriptions.
 
-## Tarkistettavuus ja turvallisuus
+## Auditability and security
 
-Lue [SECURITY.md](./SECURITY.md): siinä on lista kaikesta, mitä tämä repo tekee, mitä se **ei** tee (nolla jaettua kotikansiota, nolla pääsyä SSH-avaimiin tai Keychainiin), ja komennot joilla voit tarkistaa sen itse ennen käynnistystä.
+Read [SECURITY.md](./SECURITY.md): it lists everything this repository does, what it does **not** do (no shared home directory, no access to SSH keys or the Keychain), and the commands to check that yourself before starting.
 
-## Protokolla
+## Protocol
 
-Katso [PROTOCOL.md](./PROTOCOL.md) ehdotuksesta, miten CPU-, RAM-, levy- ja tilaustiedot välitetään Remote Unlimitedille `hello`- ja `pong`-viestien mukana.
+See [PROTOCOL.md](./PROTOCOL.md) for the proposal on how CPU, RAM, disk and subscription data reach Remote Unlimited in the `hello` and `pong` messages.

@@ -1,36 +1,36 @@
-# macOS (ilman Docker Desktopia)
+# macOS (without Docker Desktop)
 
-Tämä hakemisto ajaa saman `rct-node` OCI-imagen kevyessä **microVM:ssä** Applen oman **Hypervisor.frameworkin** päällä (`krunvm` / `libkrun`). Ei Docker Desktopia, ei root-daemonia, ei jaettuja kotikansioita.
+This directory runs the same `rct-node` OCI image in a lightweight **microVM** on Apple's own **Hypervisor.framework** (`krunvm` / `libkrun`). No Docker Desktop, no root daemon, no shared home directories.
 
-## Asennus (kerran)
+## Install (once)
 
 ```bash
 brew tap slp/krun
 brew install krunvm
 ```
 
-> **Apple Silicon (M1/M2/M3/M4):** Suositeltu alusta.
-> Halutessasi voit myös käyttää Applen omaa `container`-CLI:tä tai `docker/`-hakemistoa.
+> **Apple Silicon (M1/M2/M3/M4):** the recommended platform.
+> You can also use Apple's own `container` CLI or the `docker/` directory.
 
-## Käynnistys ja pysäytys
+## Start and stop
 
 ```bash
-./mac/start.sh          # käynnistää microVM:n ja avaa http://localhost:4190
-./mac/stop.sh           # pysäyttää VM:n
-./mac/stop.sh --wipe    # poistaa VM:n ja kaiken sen sisällä olleen
+./mac/start.sh          # starts the microVM and opens http://localhost:4190
+./mac/stop.sh           # stops the VM
+./mac/stop.sh --wipe    # deletes the VM and everything inside it
 ```
 
-## Valinnaiset rajat
+## Optional limits
 
 ```bash
 RCT_CPUS=4 RCT_MEM_MB=8192 ./mac/start.sh
 ```
 
-Oletuksena käytetään koneen CPU-ytimiä ja ~75 % RAMista, jotta macOS pysyy sujuvana.
+By default the VM gets the machine's CPU cores and about 75 % of its RAM, so macOS stays responsive.
 
-## Miten voit varmistaa, että tämä on turvallinen
+## How to confirm that this is safe
 
-Avaa [`start.sh`](./start.sh) — se on alle 50 riviä. Huomaa erityisesti:
-- **Ei `--volume`-vipua** → VM ei näe yhtään isäntäkoneen kansiota (`~/Documents`, `~/.ssh`, Keychain jne. eivät ole olemassa VM:n sisällä).
-- **Vain yksi portti:** `4190` paikallista konffisivua varten.
-- **`./mac/stop.sh --wipe`** tuhoaa koko VM:n levyineen.
+Open [`start.sh`](./start.sh) — it is under 50 lines. Note in particular:
+- **No `--volume` flag** → the VM sees no host directory (`~/Documents`, `~/.ssh`, the Keychain and so on do not exist inside the VM).
+- **Only one port:** `4190` for the local admin page.
+- **`./mac/stop.sh --wipe`** destroys the whole VM and its disk.

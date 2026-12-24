@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fi">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -102,56 +102,56 @@
   <div class="wrap">
     <div>
       <h1>Remote Unlimited Node</h1>
-      <p>Paikallinen hallintasivu (vain tämän koneen <code>localhost</code>). Tämä kone soittaa ulospäin Remote Unlimitediin ja tarjoaa CPU:ta sekä RAMia.</p>
+      <p>Local admin page (this machine's <code>localhost</code> only). This machine dials out to Remote Unlimited and offers CPU and RAM.</p>
     </div>
 
     <div class="card">
-      <h2>Resurssit nyt <span id="modeBadge" class="badge">…</span></h2>
+      <h2>Resources now <span id="modeBadge" class="badge">…</span></h2>
       <div class="grid" id="metrics">
         <div class="metric"><div class="label">CPU</div><div class="value">–</div></div>
-        <div class="metric"><div class="label">Muisti (RAM)</div><div class="value">–</div></div>
-        <div class="metric"><div class="label">Levytila</div><div class="value">–</div></div>
-        <div class="metric"><div class="label">Kuorma</div><div class="value">–</div></div>
+        <div class="metric"><div class="label">Memory (RAM)</div><div class="value">–</div></div>
+        <div class="metric"><div class="label">Disk</div><div class="value">–</div></div>
+        <div class="metric"><div class="label">Load</div><div class="value">–</div></div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Yhteys Remote Unlimitediin</h2>
+      <h2>Connection to Remote Unlimited</h2>
       <form id="cfgForm">
-        <label for="joinToken">Kutsutoken (sisältää osoitteen + tokenin, valinnainen jos annettu käynnistyksessä)</label>
+        <label for="joinToken">Join token (contains address + token; optional if given at startup)</label>
         <input id="joinToken" type="password" placeholder="rctswarm_..." />
-        <label for="serverUrl">Relay-osoite</label>
+        <label for="serverUrl">Relay address</label>
         <input id="serverUrl" type="url" required placeholder="https://remote.quantitative.fi" />
-        <label for="label">Koneen nimi</label>
-        <input id="label" type="text" placeholder="esim. Matti-Desktop" />
-        <label for="token">Pairing token <span id="tokenHint" class="badge">ei asetettu</span></label>
-        <input id="token" type="password" placeholder="Jätä tyhjäksi säilyttääksesi nykyisen" />
+        <label for="label">Machine name</label>
+        <input id="label" type="text" placeholder="e.g. Alex-Desktop" />
+        <label for="token">Pairing token <span id="tokenHint" class="badge">not set</span></label>
+        <input id="token" type="password" placeholder="Leave empty to keep the current one" />
         <div class="row">
           <div>
-            <label for="maxCpu">Valinnainen CPU-katto (%)</label>
-            <input id="maxCpu" type="number" min="10" max="100" placeholder="Tyhjä = rajoittamaton" />
+            <label for="maxCpu">Optional CPU cap (%)</label>
+            <input id="maxCpu" type="number" min="10" max="100" placeholder="Empty = unlimited" />
           </div>
           <div>
-            <label for="maxRam">Valinnainen RAM-katto (MB)</label>
-            <input id="maxRam" type="number" min="512" placeholder="Tyhjä = rajoittamaton" />
+            <label for="maxRam">Optional RAM cap (MB)</label>
+            <input id="maxRam" type="number" min="512" placeholder="Empty = unlimited" />
           </div>
         </div>
-        <button type="submit">Tallenna asetukset</button>
+        <button type="submit">Save settings</button>
         <span id="saveMsg" class="msg"></span>
       </form>
     </div>
 
     <div class="card">
-      <h2>Tekoälytilaukset (valinnaisia)</h2>
+      <h2>AI subscriptions (optional)</h2>
       <p style="margin-bottom: 10px;">
-        Kirjaudu vain niihin palveluihin, jotka sinulla jo on. Mikään tilaus ei ole pakollinen — kone auttaa silti pelkällä laskentateholla.
+        Sign in only to the services you already have. No subscription is required — the machine still helps with compute alone.
       </p>
       <div id="subs"></div>
     </div>
 
     <div class="card">
-      <h2>Agenttipäivitys (A/B-slotit) <span id="supBadge" class="badge">…</span></h2>
-      <p id="supInfo">Päivittäjä on read-only-imagessa; vain agentti päivittyy slotteihin automaattisella rollbackilla.</p>
+      <h2>Agent updates (A/B slots) <span id="supBadge" class="badge">…</span></h2>
+      <p id="supInfo">The updater lives in the read-only image; only the agent is updated, into slots with automatic rollback.</p>
     </div>
   </div>
 
@@ -165,33 +165,33 @@
         sb.textContent = supervisor.lastStatus || 'idle';
         sb.className = 'badge ' + (supervisor.lastStatus === 'healthy' ? 'ok' : (supervisor.lastStatus === 'rolled_back' ? 'warn' : ''));
         document.getElementById('supInfo').textContent =
-          `Nykyinen: ${supervisor.current ? supervisor.current.slice(0, 12) : 'ei vielä'} · ` +
-          `Edellinen: ${supervisor.previous ? supervisor.previous.slice(0, 12) : '–'} · ` +
-          `Hylättyjä versioita: ${supervisor.badVersionsCount || 0}` +
-          (supervisor.lastError ? ` · Virhe: ${supervisor.lastError}` : '');
+          `Current: ${supervisor.current ? supervisor.current.slice(0, 12) : 'none yet'} · ` +
+          `Previous: ${supervisor.previous ? supervisor.previous.slice(0, 12) : '–'} · ` +
+          `Rejected versions: ${supervisor.badVersionsCount || 0}` +
+          (supervisor.lastError ? ` · Error: ${supervisor.lastError}` : '');
       }
 
       document.getElementById('modeBadge').textContent =
-        resources.mode === 'unlimited' ? 'Rajoittamaton' : 'Rajoitettu';
+        resources.mode === 'unlimited' ? 'Unlimited' : 'Limited';
       document.getElementById('modeBadge').className =
         'badge ' + (resources.mode === 'unlimited' ? 'ok' : 'warn');
 
       const gb = (mb) => (mb / 1024).toFixed(1) + ' GB';
       document.getElementById('metrics').innerHTML = `
         <div class="metric">
-          <div class="label">CPU (${resources.cpu.cores} ydintä)</div>
+          <div class="label">CPU (${resources.cpu.cores} cores)</div>
           <div class="value">${resources.cpu.usedPercent}%</div>
-          <div class="sub">${resources.cpu.configuredCapPercent ? 'Katto ' + resources.cpu.configuredCapPercent + '%' : 'Ei rajaa'}</div>
+          <div class="sub">${resources.cpu.configuredCapPercent ? 'Cap ' + resources.cpu.configuredCapPercent + '%' : 'No cap'}</div>
         </div>
         <div class="metric">
-          <div class="label">Muisti (RAM)</div>
+          <div class="label">Memory (RAM)</div>
           <div class="value">${resources.memory.usedPercent}%</div>
           <div class="sub">${gb(resources.memory.usedMb)} / ${gb(resources.memory.totalMb)}</div>
         </div>
         <div class="metric">
-          <div class="label">Levytila (päivittyy 1 min välein)</div>
+          <div class="label">Disk (updates every minute)</div>
           <div class="value">${resources.disk ? resources.disk.freeGb + ' GB' : '–'}</div>
-          <div class="sub">${resources.disk ? 'vapaana / ' + resources.disk.totalGb + ' GB · meillä ' + resources.disk.ourUsedMb + ' MB' : 'ei saatavilla'}</div>
+          <div class="sub">${resources.disk ? 'free / ' + resources.disk.totalGb + ' GB · ours ' + resources.disk.ourUsedMb + ' MB' : 'not available'}</div>
         </div>
         <div class="metric">
           <div class="label">Load avg</div>
@@ -207,7 +207,7 @@
         document.getElementById('maxRam').value = config.maxRamMb ?? '';
       }
       const hint = document.getElementById('tokenHint');
-      hint.textContent = config.hasToken ? 'asetettu ' + config.tokenHint : 'ei asetettu';
+      hint.textContent = config.hasToken ? 'set ' + config.tokenHint : 'not set';
       hint.className = 'badge ' + (config.hasToken ? 'ok' : 'warn');
 
       document.getElementById('subs').innerHTML = subscriptions.map((s) => `
@@ -218,7 +218,7 @@
           </div>
           <div>
             <span class="badge ${s.signedIn ? 'ok' : ''}">
-              ${!s.installed ? 'Ei asennettu' : (s.signedIn ? 'Kirjautunut' : 'Ei kirjautunut')}
+              ${!s.installed ? 'Not installed' : (s.signedIn ? 'Signed in' : 'Not signed in')}
             </span>
           </div>
         </div>
@@ -247,7 +247,7 @@
         document.getElementById('serverUrl').value = out.config.serverUrl;
         document.getElementById('label').value = out.config.label;
       }
-      document.getElementById('saveMsg').textContent = out.ok ? 'Tallennettu!' : ('Virhe: ' + out.error);
+      document.getElementById('saveMsg').textContent = out.ok ? 'Saved!' : ('Error: ' + out.error);
       setTimeout(() => (document.getElementById('saveMsg').textContent = ''), 3000);
       load();
     });
