@@ -1,0 +1,27 @@
+services:
+  rct-node:
+    build: .
+    container_name: rct-node
+    restart: unless-stopped
+    # Only the local config web page is published, and ONLY on localhost (127.0.0.1).
+    # The agent itself dials out over HTTPS/WSS — no inbound ports needed.
+    ports:
+      - "127.0.0.1:${RCT_CONFIG_PORT:-4190}:4190"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - RCT_SERVER_URL=${RCT_SERVER_URL:-https://remote.quantitative.fi}
+      - RCT_CONFIG_PORT=4190
+      - RCT_DATA_DIR=/data
+      - RCT_WORKSPACE=/workspace
+    volumes:
+      # Persists pairing config, node ID, and optional CLI logins across restarts.
+      - rct-node-data:/data
+    # By default, NO CPU or RAM limits are applied so Remote Unlimited can use
+    # as much memory and CPU as needed. Uncomment below if you want to cap it:
+    # cpus: "4.0"
+    # mem_limit: 8g
+
+volumes:
+  rct-node-data:
