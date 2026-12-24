@@ -46,4 +46,5 @@ ENV HOME=/data \
 
 EXPOSE 4191
 
-ENTRYPOINT ["/usr/bin/tini", "--", "/app/entrypoint.sh"]
+# no-new-privs here too: not every container engine has an option for it.
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/bin/setpriv", "--no-new-privs", "/app/entrypoint.sh"]

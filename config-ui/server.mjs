@@ -183,7 +183,7 @@ function getResources(cfg) {
     capturedAt: new Date(now).toISOString(),
     intervalSec: Math.round(TELEMETRY_INTERVAL_MS / 1000),
     hostname: os.hostname(),
-    platform: `${os.platform()} ${os.release()}`,
+    platform: [os.platform(), os.release(), process.env.RCT_ENGINE].filter(Boolean).join(' '),
     arch: os.arch(),
     cpu: {
       cores: os.availableParallelism(), // respects a container's --cpus

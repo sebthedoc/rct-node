@@ -208,7 +208,7 @@ export function basicInfo(agent) {
   const freeMb = Math.round(os.freemem() / 1048576);
   return {
     hostname: os.hostname(),
-    platform: `${os.platform()} ${os.release()}`,
+    platform: [os.platform(), os.release(), process.env.RCT_ENGINE].filter(Boolean).join(' '),
     arch: os.arch(),
     resources: {
       cpu: { cores: os.availableParallelism(), model: os.cpus()[0]?.model || '', loadAvg1m: os.loadavg()[0] },
