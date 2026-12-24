@@ -13,15 +13,34 @@ const HOST = process.env.RCT_CONFIG_HOST || '0.0.0.0';
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
+function decodeJoinToken(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (!s.startsWith('rctswarm_')) return null;
+  try {
+    const json = Buffer.from(s.slice('rctswarm_'.length), 'base64url').toString('utf8');
+    const obj = JSON.parse(json);
+    if (!obj || typeof obj !== 'object') return null;
+    const serverUrl = typeof obj.u === 'string' && obj.u.trim() ? obj.u.trim().replace(/\/+$/, '') : '';
+    const token = typeof obj.t === 'string' && obj.t.trim() ? obj.t.trim() : '';
+    const label = typeof obj.l === 'string' ? obj.l.trim() : '';
+    if (!serverUrl || !token) return null;
+    return { serverUrl, token, label };
+  } catch {
+    return null;
+  }
+}
+
 function readConfig() {
   try {
     const raw = fs.readFileSync(CONFIG_FILE, 'utf8');
     return JSON.parse(raw);
   } catch {
+    const joined = decodeJoinToken(process.env.RCT_JOIN_TOKEN);
     return {
-      serverUrl: process.env.RCT_SERVER_URL || 'https://remote.quantitative.fi',
-      token: '',
-      label: '',
+      serverUrl: joined?.serverUrl || process.env.RCT_SERVER_URL || 'https://remote.quantitative.fi',
+      token: joined?.token || '',
+      label: joined?.label || '',
       maxCpuPercent: null,
       maxRamMb: null,
     };
@@ -254,10 +273,14 @@ const server = http.createServer(async (req, res) => {
       const raw = await readBody(req);
       const body = JSON.parse(raw || '{}');
       const current = readConfig();
+      const joined = body.joinToken ? decodeJoinToken(body.joinToken) : null;
+      if (body.joinToken && !joined) {
+        return sendJson(res, 400, { ok: false, error: 'Virheellinen rctswarm_-kutsutoken.' });
+      }
       const updated = writeConfig({
-        serverUrl: body.serverUrl ?? current.serverUrl,
-        token: body.token === undefined || body.token === '' ? current.token : body.token,
-        label: body.label ?? current.label,
+        serverUrl: joined?.serverUrl ?? body.serverUrl ?? current.serverUrl,
+        token: joined?.token ?? (body.token === undefined || body.token === '' ? current.token : body.token),
+        label: joined?.label || (body.label ?? current.label),
         maxCpuPercent: body.maxCpuPercent === undefined ? current.maxCpuPercent : body.maxCpuPercent,
         maxRamMb: body.maxRamMb === undefined ? current.maxRamMb : body.maxRamMb,
       });
