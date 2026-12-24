@@ -186,12 +186,15 @@ function readConfig() {
 
 const base = (cfg) => cfg.serverUrl.replace(/\/+$/, '');
 
+// New on every start: a machine its owner deleted may ask again only when somebody starts it again.
+const START_ID = crypto.randomUUID();
+
 /** Tell the relay we are here; it answers pending, approved or rejected. */
 export async function checkIn(cfg, identity, info) {
   const res = await fetch(`${base(cfg)}/api/swarm/checkin`, {
     method: 'POST',
     headers: { authorization: `Bearer ${identity.secret}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ nodeId: identity.nodeId, invite: cfg.token || undefined, info }),
+    body: JSON.stringify({ nodeId: identity.nodeId, invite: cfg.token || undefined, start: START_ID, info }),
     signal: AbortSignal.timeout(15_000),
   });
   const out = await res.json().catch(() => ({}));

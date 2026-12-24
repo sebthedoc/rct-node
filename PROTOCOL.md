@@ -5,10 +5,10 @@
 `POST /api/swarm/checkin` with `Authorization: Bearer <node secret>`:
 
 ```json
-{ "nodeId": "swarm-<uuid>", "invite": "rcs_...", "info": { "label": "Alex-Desktop", "hostname": "alex-pc", "platform": "linux 6.8.0", "arch": "x64", "resources": {}, "subscriptions": [] } }
+{ "nodeId": "swarm-<uuid>", "invite": "rcs_...", "start": "<uuid, new on every start>", "info": { "label": "Alex-Desktop", "hostname": "alex-pc", "platform": "linux 6.8.0", "arch": "x64", "resources": {}, "subscriptions": [] } }
 ```
 
-`resources` has the shape of `GET http://localhost:4191/api/resources` (measured at most once a minute) and `subscriptions` lists `{ id, name, installed, signedIn }`. The answer is `{ "status": "pending" | "approved" | "rejected" }`. The invite matters only the first time.
+`resources` has the shape of `GET http://localhost:4191/api/resources` (measured at most once a minute) and `subscriptions` lists `{ id, name, installed, signedIn }`. The answer is `{ "status": "pending" | "approved" | "rejected" }`. The invite matters the first time, and again after the owner has deleted the machine: started again with an open invite, it asks to join as a new request.
 
 ## 2. After approval
 
