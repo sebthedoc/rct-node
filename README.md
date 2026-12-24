@@ -22,7 +22,7 @@ A lightweight, isolated and fully transparent compute node that anyone can run o
 ### With Docker (prebuilt image)
 
 ```bash
-docker run -d --name rct-node --restart unless-stopped \
+docker rm -f rct-node; docker run -d --pull always --name rct-node --restart unless-stopped \
   --user 1000:1000 \
   --cap-drop=ALL --security-opt no-new-privileges:true \
   --read-only --pids-limit 8192 \
