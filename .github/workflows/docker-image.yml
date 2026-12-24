@@ -89,3 +89,4 @@ jobs:
           sleep 10
           docker logs rct-node
           curl -fsS http://127.0.0.1:4190/api/status
+          test "$(docker inspect -f '{{.RestartCount}}' rct-node)" = 0

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   ensureDirs,
   loadState,
@@ -82,6 +83,19 @@ test('A/B switch, rollback to previous, badVersions tracking, and slot pruning',
     saveState(state, stateFile, null);
     assert.equal(loadState(stateFile).current, v1.sha);
   } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('supervisor stays running while it waits for a token', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rct-sup-'));
+  const script = fileURLToPath(new URL('./supervisor.mjs', import.meta.url));
+  const proc = spawn(process.execPath, [script], { env: { ...process.env, RCT_DATA_DIR: tmp }, stdio: 'ignore' });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.equal(proc.exitCode, null);
+  } finally {
+    proc.kill('SIGKILL');
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

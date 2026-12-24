@@ -294,7 +294,9 @@ function runLoop() {
   saveState(state);
   if (state.current) startCurrent();
   checkForUpdate();
-  setInterval(checkForUpdate, CHECK_INTERVAL_MS).unref();
+  // Deliberately ref'd: with no token there is no child, and this timer is what
+  // keeps the supervisor (and so the container, via `wait -n`) running.
+  setInterval(checkForUpdate, CHECK_INTERVAL_MS);
   console.log('[supervisor] Running immutable A/B agent supervisor');
 }
 
