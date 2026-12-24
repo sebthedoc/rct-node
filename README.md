@@ -1,74 +1,31 @@
 # rct-node — Remote Unlimited Compute Node
 
-Kevyt kontti (tai paikallinen agentti), jonka kuka tahansa voi käynnistää omalla koneellaan antaakseen **CPU:ta ja RAMia** (ja halutessaan omia AI-tilauksiaan) **Remote Unlimitedin** käyttöön.
+Kevyt, eristetty ja täysin läpinäkyvä laskentanode, jonka kuka tahansa voi käynnistää omalla koneellaan antaakseen **CPU:ta ja RAMia** (ja halutessaan omia AI-tilauksiaan) **Remote Unlimitedin** käyttöön.
 
-- **Soittaa vain ulospäin** (outbound WebSocket) — ei portinohjauksia, ei kiinteää IP:tä, ei palomuurimuutoksia.
-- **Kevyt levytilan suhteen** — ei raskaita tietokantoja tai Chromiumia; optimoitu RAM- ja CPU-käyttöön.
-- **Ei rajoituksia oletuksena** — kontti saa käyttää koko koneen vapaan CPU:n ja RAMin (halutessasi voit asettaa rajat).
-- **Tekoälytilaukset ovat täysin valinnaisia** — kone on arvokas pelkällä laskentateholla, vaikka käyttäjällä ei olisi yhtään AI-tilausta.
-- **Paikallinen konffisivu** — osoitteessa `http://localhost:4190` (sidottu vain `127.0.0.1`).
+- **Yksi OCI/Docker-image, neljä helppoa tapaa ajaa** — valitse omasi alta.
+- **Vain ulospäin soittava** — ei portinohjauksia, ei kiinteää IP:tä.
+- **Ei AI-tilauspakkoa** — kone auttaa pelkällä CPU:lla ja RAMilla.
+- **Avoin & tarkistettava** — jokainen käynnistysskripti on pieni (~30–60 riviä). Katso [SECURITY.md](./SECURITY.md).
 
-## Pika-aloitus (Docker)
+## Hakemistorakenne
 
-```bash
-cp .env.example .env   # valinnainen: voit syöttää tokenin myös selaimessa
-./start.sh
-```
+| Hakemisto | Kenelle | Sandbox | Käynnistys |
+|---|---|---|---|
+| [`docker/`](./docker/) | Jos Docker on jo käytössä | Lukittu kontti (`cap_drop: ALL`, `read_only`, ei host-mountteja, ei rootia) | `./docker/start.sh` |
+| [`mac/`](./mac/) | macOS **ilman Docker Desktopia** | `krunvm` / `libkrun` microVM (`Hypervisor.framework`) | `./mac/start.sh` |
+| [`linux/`](./linux/) | Linux **ilman Docker-daemonia** | `krunvm` / `libkrun` microVM (`KVM`) tai rootless Podman | `./linux/start.sh` |
+| [`windows/`](./windows/) | Windows **ilman Docker Desktopia** | Lukittu WSL2-VM (`automount=false`, `interop=false`) | `.\windows\start.ps1` |
+| [`config-ui/`](./config-ui/) | Yhteinen paikallinen hallintasivu | Sidottu vain `127.0.0.1:4190` | Automaattisesti |
 
-Avaa selain osoitteessa **http://localhost:4190**.
+## Pika-aloitus
 
-Sivulla näet:
-- reaaliaikaisen CPU-, RAM-, load- ja levytilakäytön
-- yhteyden asetukset (relay-osoite, koneen nimi, pairing token, valinnaiset rajat)
-- asennettujen tekoälyagenttien tilan ja kirjautumiskomennot
+1. Valitse oma hakemistosi (`docker/`, `mac/`, `linux/` tai `windows/`) ja aja sen käynnistysskripti.
+2. Avaa **http://localhost:4190**.
+3. Näet reaaliaikaisen CPU-, RAM-, load- ja levytilakäytön, voit asettaa yhteyden ja (halutessasi) kirjautua omiin tekoälytilauksiisi.
 
-### Pysäytys
+## Tarkistettavuus ja turvallisuus
 
-```bash
-./stop.sh
-```
-
-### Valinnaiset resurssirajat
-
-Oletuksena `docker-compose.yml` **ei rajoita** CPU:ta tai RAMia. Jos haluat rajoittaa niitä kovasti, poista kommentit `docker-compose.yml`-tiedostosta:
-
-```yaml
-cpus: "4.0"
-mem_limit: 8g
-```
-
-## AI-tilauksiin kirjautuminen (valinnaista)
-
-Mikään näistä ei ole pakollinen. Kirjaudu vain niihin palveluihin, jotka sinulla on:
-
-```bash
-# Claude Code
-docker exec -it rct-node claude
-
-# OpenAI Codex
-docker exec -it rct-node codex login
-
-# OpenCode
-docker exec -it rct-node opencode auth login
-```
-
-Kirjautumiset tallentuvat Docker-volyymiin `rct-node-data`, joten ne säilyvät uudelleenkäynnistysten yli.
-
-## Ehdotus ei-teknisille käyttäjille (ilman Dockeria)
-
-Docker vaatii asennuksen, virtualisoinnin ja komentorivin — siksi se ei ole paras ratkaisu henkilölle, joka ei ole IT-tyyppiä. Helpoin ratkaisu tällaiselle käyttäjälle on **yksi kaksoisklikattava sovellus**:
-
-1. **Paras vaihtoehto (suositus): Kevyt Desktop / Tray App (Tauri + Node/sidecar)**
-   - macOS: `RCT-Node.dmg` (vedä Applications-kansioon ja avaa)
-   - Windows: `RCT-Node-Setup.exe` (Next → Finish)
-   - Käynnistyessä valikkopalkkiin / system trayhin ilmestyy kuvake: **Päällä / Tauolla / Avaa asetukset / Lopeta**.
-   - **Avaa asetukset** avaa tämän saman konffisivun (`localhost:4190`), jossa käyttäjä liittää vain kutsukoodin (tai QR-/linkki-koodin) ja halutessaan kirjautuu AI-tilaukseensa.
-   - Ei Dockeria, ei terminaalia, ei komentojen kopioimista.
-   - Sovelluksen käärijä (Tauri) on tyypillisesti vain ~10–15 MB ja kuluttaa minimaalisesti muistia.
-
-2. **Kevyt väliaskel (ennen natiivia appia): Yhden rivin asennusskripti**
-   - `curl -fsSL https://.../install.sh | sh` (macOS/Linux) tai PowerShell-rivi Windowsille.
-   - Asentaa Node-agentin ja rekisteröi sen käynnistymään automaattisesti sekä avaa konffisivun.
+Lue [SECURITY.md](./SECURITY.md): siinä on lista kaikesta, mitä tämä repo tekee, mitä se **ei** tee (nolla jaettua kotikansiota, nolla pääsyä SSH-avaimiin tai Keychainiin), ja komennot joilla voit tarkistaa sen itse ennen käynnistystä.
 
 ## Protokolla
 

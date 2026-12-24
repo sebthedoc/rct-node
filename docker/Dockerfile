@@ -4,7 +4,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git ripgrep jq procps psmisc \
       python3 python3-pip python3-venv \
-      gosu tini \
+      tini \
     && rm -rf /var/lib/apt/lists/*
 
 # Pre-install coding agent CLIs (best-effort so builds stay resilient if a package renames).
@@ -12,18 +12,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN npm install -g @anthropic-ai/claude-code @openai/codex opencode-ai \
     || echo "Warning: one or more optional CLI packages failed to install"
 
-# Unprivileged user for running the agent and local config UI.
-RUN useradd -m -s /bin/bash nodeuser \
-    && mkdir -p /data /workspace /app/config-ui \
-    && chown -R nodeuser:nodeuser /data /workspace /app
+# Fixed non-root UID/GID (1000:1000) so the container never runs as root.
+# If UID 1000 already exists in the base image (node), reuse it cleanly.
+RUN mkdir -p /data /workspace /app/config-ui \
+    && chown -R 1000:1000 /data /workspace /app
 
 WORKDIR /app
-COPY config-ui/ /app/config-ui/
-COPY entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh && chown -R nodeuser:nodeuser /app
+COPY --chown=1000:1000 config-ui/ /app/config-ui/
+COPY --chown=1000:1000 docker/entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+
+USER 1000:1000
 
 ENV HOME=/data \
     RCT_DATA_DIR=/data \
+    RCT_WORKSPACE=/workspace \
     RCT_CONFIG_PORT=4190 \
     RCT_SERVER_URL=https://remote.quantitative.fi
 

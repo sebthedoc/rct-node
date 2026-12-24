@@ -1,23 +1,43 @@
 services:
   rct-node:
-    build: .
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: rct-node:latest
     container_name: rct-node
     restart: unless-stopped
+    user: "1000:1000"
+
+    # ── Sandbox hardening ────────────────────────────────────────────────────
+    # No Linux capabilities, no privilege escalation, read-only root filesystem,
+    # and ZERO host folders mounted.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,noexec,nosuid
+      - /workspace:size=2g,nosuid
+
     # Only the local config web page is published, and ONLY on localhost (127.0.0.1).
     # The agent itself dials out over HTTPS/WSS — no inbound ports needed.
     ports:
       - "127.0.0.1:${RCT_CONFIG_PORT:-4190}:4190"
+
     env_file:
-      - path: .env
+      - path: ../.env
         required: false
     environment:
       - RCT_SERVER_URL=${RCT_SERVER_URL:-https://remote.quantitative.fi}
       - RCT_CONFIG_PORT=4190
       - RCT_DATA_DIR=/data
       - RCT_WORKSPACE=/workspace
+
     volumes:
-      # Persists pairing config, node ID, and optional CLI logins across restarts.
+      # Named Docker volume (NOT a host directory) for node config & optional CLI logins.
       - rct-node-data:/data
+
     # By default, NO CPU or RAM limits are applied so Remote Unlimited can use
     # as much memory and CPU as needed. Uncomment below if you want to cap it:
     # cpus: "4.0"
