@@ -25,7 +25,7 @@ It is not a login, a pairing token or an API token: no sessions, projects, files
 
 ## What the relay owner can do on your machine
 
-**Once approved, the owner can run any shell command inside your container**, and reads its output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; with Docker Compose it also cannot reach your home network, with plain `docker run` it can. Stop the container to end it (`docker stop rct-node`).
+**Once approved, the owner — and AI agents of the owner that they have given your machine to — can run any shell command inside your container**, several at once, and read the output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; with Docker Compose it also cannot reach your home network, with plain `docker run` it can. Stop the container to end it (`docker stop rct-node`).
 
 The node also runs whatever agent the relay ships.
 
