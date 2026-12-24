@@ -20,3 +20,8 @@ The node secret opens `GET /api/swarm/agent-bundle/version`, `GET /api/swarm/age
 2. **Scheduling**: sends heavy RAM/CPU work to the node with the most free memory and the lowest load.
 3. **Subscription-based routing**: a node with no AI subscription (`signedIn: false`) still takes any compute work (tests, builds, indexing, data processing). AI turns go only to nodes signed in to the subscription they need.
 4. **The owner's own protection**: they can set a soft cap (`configuredCapPercent` / `configuredCapMb`) on the admin page or a hard Docker limit (`cpus`, `mem_limit`).
+
+## What a node reports about its power
+
+`resources.bench` is measured once per start by the local page: `single` and `total` (millions of mixed integer/float loop rounds per second, one core and all cores) and `gflops` (matrix multiplication with numpy). `resources.host` is there while the computer's owner runs the host command (README): processor and graphics names, cores in use and free memory of the computer around the container. It is posted to `http://127.0.0.1:4191/api/host-stats`, accepted from the same computer only, and dropped after 60 seconds without an update. Jobs do not use a GPU.
+
