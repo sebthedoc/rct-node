@@ -2,7 +2,7 @@
 
 ## Podman (recommended)
 
-[Podman](https://podman.io) runs the same image without a service and without administrator rights. Install it with your package manager (`sudo apt install podman`, `sudo dnf install podman`, `sudo pacman -S podman` or `sudo zypper install podman`), then paste:
+[Podman](https://podman.io) runs the same image without a service and without administrator rights. Install it with your package manager (`sudo apt install --install-recommends podman uidmap`, `sudo dnf install podman`, `sudo pacman -S podman` or `sudo zypper install podman`), then paste:
 
 ```bash
 podman rm -f rct-node; podman run -d --pull always --name rct-node --restart unless-stopped \
