@@ -80,7 +80,7 @@ jobs:
 
       - name: Smoke test the documented docker run command
         run: |
-          docker run -d --name rct-node --restart unless-stopped \
+          docker run -d --name rct-node \
             --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 \
             --security-opt no-new-privileges:true --read-only --pids-limit 8192 \
             --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \

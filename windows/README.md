@@ -35,7 +35,7 @@ Paste into PowerShell:
     'exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
   ) -join ' && '
 
-  & $wslc run -d --name rct-node --pull always --restart always `
+  & $wslc run -d --name rct-node --pull always `
     --user 0:0 --cap-drop ALL `
     --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP `
     --tmpfs /tmp `
@@ -58,7 +58,6 @@ Paste into PowerShell:
 | `$settings` | Writes the settings file of `wslc`, **only if you have none**: at most three quarters of the memory, and no access from containers to services on your own computer. Applies to every `wslc` container. |
 | `run -d --name rct-node` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
-| `--restart always` | Starts it again if it crashes. |
 | `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
 | `--tmpfs /tmp` | Temporary files stay in memory and vanish when it stops. |
 | `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |

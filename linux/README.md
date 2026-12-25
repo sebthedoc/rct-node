@@ -6,7 +6,7 @@
 
 ```bash
 podman rm -f rct-node
-podman run -d --name rct-node --pull always --restart unless-stopped \
+podman run -d --name rct-node --pull always \
   --user 0:0 --cap-drop ALL \
   --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
   --security-opt no-new-privileges:true \
@@ -32,7 +32,6 @@ podman run -d --name rct-node --pull always --restart unless-stopped \
 | `podman rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
 | `podman run -d --name rct-node` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
-| `--restart unless-stopped` | Starts it again if it crashes. |
 | `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
 | `--security-opt no-new-privileges:true` | No program inside can gain more rights. |
 | `--read-only` | The container's own system cannot be changed. |

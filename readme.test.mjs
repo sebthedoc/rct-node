@@ -20,3 +20,9 @@ for (const [heading, dir] of [['Windows', 'windows'], ['macOS', 'mac'], ['Linux'
     assert.equal(startCommand(section), expected);
   });
 }
+
+test('nothing starts the node by itself: no restart policy in any start command', () => {
+  for (const file of ['README.md', 'windows/README.md', 'mac/README.md', 'linux/README.md', 'docker/README.md', 'docker/docker-compose.yml']) {
+    assert.doesNotMatch(read(`./${file}`), /--restart|^\s*restart:/m, file);
+  }
+});

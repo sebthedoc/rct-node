@@ -9,7 +9,6 @@ services:
       dockerfile: docker/Dockerfile
     image: ghcr.io/sebthedoc/rct-node:latest
     container_name: rct-node
-    restart: unless-stopped
     user: "1000:1000"
     depends_on:
       - egress-proxy
@@ -57,7 +56,6 @@ services:
   egress-proxy:
     image: ubuntu/squid:latest
     container_name: rct-node-egress-proxy
-    restart: unless-stopped
     security_opt:
       - no-new-privileges:true
     volumes:
@@ -71,7 +69,6 @@ services:
   ui-bridge:
     image: alpine/socat:latest
     container_name: rct-node-ui-bridge
-    restart: unless-stopped
     depends_on:
       - rct-node
     cap_drop:

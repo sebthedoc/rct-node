@@ -23,6 +23,8 @@ Pick your system and paste its command: [Windows](#windows) · [macOS](#macos) �
 
 Replace `rctswarm_YOUR_INVITE` with your own invite (or paste the invite on the page). Paste the whole command at once. Below each command is what every part of it does.
 
+**It never starts by itself.** The node runs in the background until you stop it or turn off the computer. To go on after that, paste the command again; your approval is kept. To stop it at once, use the line under each command.
+
 ### Windows
 
 No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem for Linux and asks for a restart, paste it again afterwards. More: [`windows/README.md`](./windows/README.md).
@@ -58,7 +60,7 @@ No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem fo
     'exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
   ) -join ' && '
 
-  & $wslc run -d --name rct-node --pull always --restart always `
+  & $wslc run -d --name rct-node --pull always `
     --user 0:0 --cap-drop ALL `
     --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP `
     --tmpfs /tmp `
@@ -72,6 +74,8 @@ No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem fo
 }
 ```
 
+**To stop it:** `& "$env:ProgramFiles\WSL\wslc.exe" rm -f rct-node`
+
 **What it does**
 
 | Part | What it does |
@@ -81,7 +85,6 @@ No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem fo
 | `$settings` | Writes the settings file of `wslc`, **only if you have none**: at most three quarters of the memory, and no access from containers to services on your own computer. Applies to every `wslc` container. |
 | `run -d --name rct-node` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
-| `--restart always` | Starts it again if it crashes. |
 | `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
 | `--tmpfs /tmp` | Temporary files stay in memory and vanish when it stops. |
 | `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |
@@ -138,6 +141,8 @@ else
 fi
 ```
 
+**To stop it:** `container rm -f rct-node`
+
 **What it does**
 
 | Part | What it does |
@@ -168,7 +173,7 @@ No Docker needed. Install Podman first (`sudo apt install --install-recommends p
 
 ```bash
 podman rm -f rct-node
-podman run -d --name rct-node --pull always --restart unless-stopped \
+podman run -d --name rct-node --pull always \
   --user 0:0 --cap-drop ALL \
   --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
   --security-opt no-new-privileges:true \
@@ -187,6 +192,8 @@ podman run -d --name rct-node --pull always --restart unless-stopped \
   '
 ```
 
+**To stop it:** `podman rm -f rct-node`
+
 **What it does**
 
 | Part | What it does |
@@ -194,7 +201,6 @@ podman run -d --name rct-node --pull always --restart unless-stopped \
 | `podman rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
 | `podman run -d --name rct-node` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
-| `--restart unless-stopped` | Starts it again if it crashes. |
 | `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
 | `--security-opt no-new-privileges:true` | No program inside can gain more rights. |
 | `--read-only` | The container's own system cannot be changed. |
@@ -214,7 +220,7 @@ If you already use Docker. On Windows, paste into a WSL terminal, not PowerShell
 
 ```bash
 docker rm -f rct-node
-docker run -d --name rct-node --pull always --restart unless-stopped \
+docker run -d --name rct-node --pull always \
   --user 0:0 --cap-drop ALL \
   --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
   --security-opt no-new-privileges:true \
@@ -233,6 +239,8 @@ docker run -d --name rct-node --pull always --restart unless-stopped \
   '
 ```
 
+**To stop it:** `docker rm -f rct-node`
+
 **What it does**
 
 | Part | What it does |
@@ -240,7 +248,6 @@ docker run -d --name rct-node --pull always --restart unless-stopped \
 | `docker rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
 | `docker run -d --name rct-node` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
-| `--restart unless-stopped` | Starts it again if it crashes, and when Docker starts after a restart of the computer. |
 | `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
 | `--security-opt no-new-privileges:true` | No program inside can gain more rights. |
 | `--read-only` | The container's own system cannot be changed. |

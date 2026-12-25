@@ -23,7 +23,7 @@ To start only the `rct-node` container without cloning (its first lines close yo
 
 ```bash
 docker rm -f rct-node
-docker run -d --name rct-node --pull always --restart unless-stopped \
+docker run -d --name rct-node --pull always \
   --user 0:0 --cap-drop ALL \
   --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
   --security-opt no-new-privileges:true \
@@ -49,7 +49,6 @@ docker run -d --name rct-node --pull always --restart unless-stopped \
 | `docker rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
 | `docker run -d --name rct-node` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
-| `--restart unless-stopped` | Starts it again if it crashes, and when Docker starts after a restart of the computer. |
 | `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
 | `--security-opt no-new-privileges:true` | No program inside can gain more rights. |
 | `--read-only` | The container's own system cannot be changed. |
@@ -63,6 +62,8 @@ docker run -d --name rct-node --pull always --restart unless-stopped \
 | `ip6tables …` | Closes IPv6, which could be a way around that. |
 | `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
 
+> The node never starts by itself. After restarting the computer, paste the command again; the approval is kept.
+>
 > **Digest pinning (`@sha256:...`):** to make sure the image never changes unnoticed, use the `@sha256:...` digest from the GitHub Actions summary instead of the `:latest` tag.
 >
 > **Private repository:** as long as the repository and the GHCR package are private, pulling requires `docker login ghcr.io` first.
