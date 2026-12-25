@@ -21,58 +21,245 @@ The research is done with AI agents: they form ideas, try to break them, and run
 
 Pick your system and paste its command: [Windows](#windows) · [macOS](#macos) · [Linux](#linux) · [Docker](#docker-any-system). Then open **http://localhost:4191**: the page shows the research, the load and its history, and every command that runs. There you can pause, set limits and change the connection.
 
-In the Windows and macOS commands, replace `rctswarm_YOUR_INVITE` with your own invite. With Linux and Docker, paste the invite on the page, or add `-e RCT_JOIN_TOKEN=rctswarm_...` before `--entrypoint`.
+Replace `rctswarm_YOUR_INVITE` with your own invite (or paste the invite on the page). Paste the whole command at once. Below each command is what every part of it does.
 
 ### Windows
 
-No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem for Linux and asks for a restart, paste it again afterwards. What it does, step by step: [`windows/README.md`](./windows/README.md).
+No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem for Linux and asks for a restart, paste it again afterwards. More: [`windows/README.md`](./windows/README.md).
 
 ```powershell
-$w="$env:ProgramFiles\WSL\wslc.exe"; if(!(Test-Path $w)){wsl --install --no-distribution; wsl --update}; if(!(Test-Path $w)){Write-Host 'Restart the computer, then paste this command again.'; cmd /c exit 1}else{& $w rm -f rct-node 2>$null|Out-Null; if(Get-Command docker -ErrorAction SilentlyContinue){docker rm -f rct-node 2>$null|Out-Null}; $s="$env:LOCALAPPDATA\wslc\settings.yaml"; if(!(Test-Path $s)){New-Item -Force -ItemType Directory (Split-Path $s)|Out-Null; $m=[math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory*0.75/1GB); Set-Content $s "session:`n  memorySize: ${m}GB`n  hostLoopback: none"; if(!(& $w ps -q)){& $w system session terminate}}; & $w run -d --pull always --name rct-node --restart always --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 --tmpfs /tmp -v rct-node-data:/data -v rct-node-work:/workspace -p 127.0.0.1:4191:4191 -e RCT_ENGINE=wslc -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'}
+& {
+  $wslc = "$env:ProgramFiles\WSL\wslc.exe"
+  if (!(Test-Path $wslc)) {
+    wsl --install --no-distribution
+    wsl --update
+  }
+  if (!(Test-Path $wslc)) {
+    Write-Host 'Restart the computer, then paste this command again.'
+    return
+  }
+
+  & $wslc rm -f rct-node 2>$null | Out-Null
+  if (Get-Command docker -ErrorAction SilentlyContinue) {
+    docker rm -f rct-node 2>$null | Out-Null
+  }
+
+  $settings = "$env:LOCALAPPDATA\wslc\settings.yaml"
+  if (!(Test-Path $settings)) {
+    New-Item -Force -ItemType Directory (Split-Path $settings) | Out-Null
+    $gb = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory * 0.75 / 1GB)
+    Set-Content $settings "session:`n  memorySize: ${gb}GB`n  hostLoopback: none"
+    if (!(& $wslc ps -q)) { & $wslc system session terminate }
+  }
+
+  $start = @(
+    'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT'
+    'ip6tables -A OUTPUT ! -o lo -j REJECT'
+    'exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
+  ) -join ' && '
+
+  & $wslc run -d --name rct-node --pull always --restart always `
+    --user 0:0 --cap-drop ALL `
+    --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP `
+    --tmpfs /tmp `
+    -v rct-node-data:/data `
+    -v rct-node-work:/workspace `
+    --dns 1.1.1.1 --dns 8.8.8.8 `
+    -p 127.0.0.1:4191:4191 `
+    -e RCT_ENGINE=wslc `
+    -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE `
+    --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c $start
+}
 ```
+
+**What it does**
+
+| Part | What it does |
+|---|---|
+| `wsl --install`, `wsl --update` | Installs or updates Windows Subsystem for Linux if its container tool `wslc` is missing. Windows asks for permission. |
+| `rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
+| `$settings` | Writes the settings file of `wslc`, **only if you have none**: at most three quarters of the memory, and no access from containers to services on your own computer. Applies to every `wslc` container. |
+| `run -d --name rct-node` | Starts the node in the background. |
+| `--pull always` | Fetches the newest version of the program first. |
+| `--restart always` | Starts it again if it crashes. |
+| `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
+| `--tmpfs /tmp` | Temporary files stay in memory and vanish when it stops. |
+| `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |
+| `--dns` | Looks up names from public servers, because your router is closed to it. |
+| `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
+| `-e RCT_ENGINE` | Tells the page which tool runs the node. |
+| `-e RCT_JOIN_TOKEN` | Your invite. |
+| `iptables …` | Closes your home network: router, printers, other computers. |
+| `ip6tables …` | Closes IPv6, which could be a way around that. |
+| `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
 
 ### macOS
 
-No Docker needed. Apple silicon and macOS 26 or newer; on an older Mac use [Docker](#docker-any-system). Paste into **Terminal**. If the page does not open, see [`mac/README.md`](./mac/README.md), which also explains each step.
+No Docker needed. Apple silicon and macOS 26 or newer; on an older Mac use [Docker](#docker-any-system). Paste into **Terminal**. If the page does not open, see [`mac/README.md`](./mac/README.md).
 
 ```sh
-if [ "$(uname -m)" != arm64 ] || [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ]; then echo "This needs an Apple silicon Mac and macOS 26 or newer. Ask for the Docker command."; false; else { command -v container >/dev/null || if command -v brew >/dev/null; then brew install container; else p=$(mktemp -d)/container.pkg; curl -fLo "$p" https://github.com/apple/container/releases/download/1.8.0/container-1.8.0-installer-signed.pkg && sudo installer -pkg "$p" -target /; fi; } && container system start --enable-kernel-install && container image pull ghcr.io/sebthedoc/rct-node:latest && { { container rm -f rct-node; docker rm -f rct-node; } >/dev/null 2>&1; container run --rm --user 0:0 --entrypoint chown -v rct-node-data:/data -v rct-node-work:/workspace ghcr.io/sebthedoc/rct-node:latest 1000:1000 /data /workspace && container run -d --name rct-node --cpus $(sysctl -n hw.ncpu) --memory $(($(sysctl -n hw.memsize)*3/4/1073741824))G --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 --read-only --tmpfs /tmp -v rct-node-data:/data -v rct-node-work:/workspace -p 127.0.0.1:4191:4191 -e RCT_ENGINE=apple -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'; }; fi
+if [ "$(uname -m)" != arm64 ] || [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ]; then
+  echo "This needs an Apple silicon Mac and macOS 26 or newer. Use the Docker command."
+else
+  if ! command -v container >/dev/null; then
+    if command -v brew >/dev/null; then
+      brew install container
+    else
+      p=$(mktemp -d)/container.pkg
+      curl -fLo "$p" https://github.com/apple/container/releases/download/1.8.0/container-1.8.0-installer-signed.pkg &&
+      sudo installer -pkg "$p" -target /
+    fi
+  fi &&
+  container system start --enable-kernel-install &&
+  container image pull ghcr.io/sebthedoc/rct-node:latest && {
+    { container rm -f rct-node; docker rm -f rct-node; } >/dev/null 2>&1
+    container run --rm --user 0:0 --entrypoint chown \
+      -v rct-node-data:/data -v rct-node-work:/workspace \
+      ghcr.io/sebthedoc/rct-node:latest 1000:1000 /data /workspace &&
+    container run -d --name rct-node \
+      --cpus $(sysctl -n hw.ncpu) \
+      --memory $(($(sysctl -n hw.memsize)*3/4/1073741824))G \
+      --user 0:0 --cap-drop ALL \
+      --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
+      --read-only \
+      --tmpfs /tmp \
+      -v rct-node-data:/data \
+      -v rct-node-work:/workspace \
+      --dns 1.1.1.1 --dns 8.8.8.8 \
+      -p 127.0.0.1:4191:4191 \
+      -e RCT_ENGINE=apple \
+      -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
+      --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
+        iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
+        ip6tables -A OUTPUT ! -o lo -j REJECT &&
+        exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
+      '
+  }
+fi
 ```
+
+**What it does**
+
+| Part | What it does |
+|---|---|
+| First `if` | Stops with a message if the Mac or its macOS is too old. |
+| `brew install` / `installer` | Installs Apple's `container` tool if it is missing: with Homebrew, or else Apple's signed package, which asks for your password. |
+| `container system start` | Starts that tool's service. |
+| `container image pull` | Fetches the newest version of the program. |
+| `container rm`, `docker rm` | Removes an older copy of the node, if there is one. Its saved approval stays. |
+| `container run --rm … chown` | Gives the node's two storage areas to its unprivileged user. |
+| `container run -d --name rct-node` | Starts the node in the background. |
+| `--cpus`, `--memory` | Every processor core, and at most three quarters of the memory. |
+| `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
+| `--read-only` | The container's own system cannot be changed. |
+| `--tmpfs /tmp` | Temporary files stay in memory and vanish when it stops. |
+| `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |
+| `--dns` | Looks up names from public servers, because your router is closed to it. |
+| `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
+| `-e RCT_ENGINE` | Tells the page which tool runs the node. |
+| `-e RCT_JOIN_TOKEN` | Your invite. |
+| `iptables …` | Closes your home network: router, printers, other computers. |
+| `ip6tables …` | Closes IPv6, which could be a way around that. |
+| `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
 
 ### Linux
 
 No Docker needed. Install Podman first (`sudo apt install --install-recommends podman uidmap`, `sudo dnf install podman`, `sudo pacman -S podman` or `sudo zypper install podman`), then paste into a terminal. More, including a microVM: [`linux/README.md`](./linux/README.md).
 
 ```bash
-podman rm -f rct-node; podman run -d --pull always --name rct-node --restart unless-stopped \
-  --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 \
-  --security-opt no-new-privileges:true --read-only --pids-limit 8192 \
-  --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
-  -p 127.0.0.1:4191:4191 \
+podman rm -f rct-node
+podman run -d --name rct-node --pull always --restart unless-stopped \
+  --user 0:0 --cap-drop ALL \
+  --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
+  --security-opt no-new-privileges:true \
+  --read-only \
+  --pids-limit 8192 \
+  --tmpfs /tmp:size=256m,noexec,nosuid \
   -v rct-node-data:/data \
-  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
+  -v rct-node-work:/workspace \
+  --dns 1.1.1.1 --dns 8.8.8.8 \
+  -p 127.0.0.1:4191:4191 \
+  -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
+  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
+    iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
+    ip6tables -A OUTPUT ! -o lo -j REJECT &&
+    exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
+  '
 ```
+
+**What it does**
+
+| Part | What it does |
+|---|---|
+| `podman rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
+| `podman run -d --name rct-node` | Starts the node in the background. |
+| `--pull always` | Fetches the newest version of the program first. |
+| `--restart unless-stopped` | Starts it again if it crashes. |
+| `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
+| `--security-opt no-new-privileges:true` | No program inside can gain more rights. |
+| `--read-only` | The container's own system cannot be changed. |
+| `--pids-limit 8192` | A ceiling on the number of processes. |
+| `--tmpfs /tmp` | Temporary files stay in memory and vanish when it stops. |
+| `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |
+| `--dns` | Looks up names from public servers, because your router is closed to it. |
+| `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
+| `-e RCT_JOIN_TOKEN` | Your invite. |
+| `iptables …` | Closes your home network: router, printers, other computers. |
+| `ip6tables …` | Closes IPv6, which could be a way around that. |
+| `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
 
 ### Docker (any system)
 
 If you already use Docker. On Windows, paste into a WSL terminal, not PowerShell. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; to run from a clone with `./docker/start.sh`, see [`docker/README.md`](./docker/README.md).
 
 ```bash
-docker rm -f rct-node; docker run -d --pull always --name rct-node --restart unless-stopped \
-  --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 \
-  --security-opt no-new-privileges:true --read-only --pids-limit 8192 \
-  --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
-  -p 127.0.0.1:4191:4191 \
+docker rm -f rct-node
+docker run -d --name rct-node --pull always --restart unless-stopped \
+  --user 0:0 --cap-drop ALL \
+  --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
+  --security-opt no-new-privileges:true \
+  --read-only \
+  --pids-limit 8192 \
+  --tmpfs /tmp:size=256m,noexec,nosuid \
   -v rct-node-data:/data \
-  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
+  -v rct-node-work:/workspace \
+  --dns 1.1.1.1 --dns 8.8.8.8 \
+  -p 127.0.0.1:4191:4191 \
+  -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
+  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
+    iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
+    ip6tables -A OUTPUT ! -o lo -j REJECT &&
+    exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
+  '
 ```
+
+**What it does**
+
+| Part | What it does |
+|---|---|
+| `docker rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
+| `docker run -d --name rct-node` | Starts the node in the background. |
+| `--pull always` | Fetches the newest version of the program first. |
+| `--restart unless-stopped` | Starts it again if it crashes, and when Docker starts after a restart of the computer. |
+| `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
+| `--security-opt no-new-privileges:true` | No program inside can gain more rights. |
+| `--read-only` | The container's own system cannot be changed. |
+| `--pids-limit 8192` | A ceiling on the number of processes. |
+| `--tmpfs /tmp` | Temporary files stay in memory and vanish when it stops. |
+| `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |
+| `--dns` | Looks up names from public servers, because your router is closed to it. |
+| `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
+| `-e RCT_JOIN_TOKEN` | Your invite. |
+| `iptables …` | Closes your home network: router, printers, other computers. |
+| `ip6tables …` | Closes IPv6, which could be a way around that. |
+| `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
 
 ## Joining
 
 The computing is handed out by Remote Unlimited, the software Sebastian Sonntag runs the research with. Its server is called the *relay* here, and its owner is Sebastian Sonntag.
 
 1. The relay owner creates an invite token on the **Swarm nodes** page and sends it to you. One token works for every machine.
-2. Start the node with `-e RCT_JOIN_TOKEN=rctswarm_...`, or paste the token on http://localhost:4191.
+2. Start the node with the invite in its command, or paste the token on http://localhost:4191.
 3. The node makes its own id and secret and shows a short code. It stays **pending** until the owner approves it by hand.
 
 Before approval the node gets nothing. After approval it downloads the agent and connects, and **the relay owner can run shell commands in the container** (see [SECURITY.md](./SECURITY.md)). The relay sends it no project files or credentials.
