@@ -66,10 +66,10 @@ docker exec -u 1000 rct-node sh -c "curl -s -m 5 -o /dev/null http://192.168.1.1
 | Platform | Isolation | Check it yourself |
 |---|---|---|
 | **Docker Compose** ([`docker/`](./docker/)) | `internal: true` network + Squid egress allowlist (blocks the LAN and unlisted domains), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 8192`, no bind mounts | Read `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
-| **macOS** ([`mac/`](./mac/)) | Apple's `container`: a **virtual machine per container** with its own kernel, `USER 1000:1000`, no capabilities, read-only system, no host folders | Read the command in `mac/README.md` |
-| **Linux, Podman** ([`linux/`](./linux/)) | Rootless Podman: the container's root is your own unprivileged user, `USER 1000:1000`, no capabilities, read-only system, no host folders | Read the command in `linux/README.md` |
+| **macOS** ([`mac/`](./mac/)) | Apple's `container`: a **virtual machine per container** with its own kernel, `USER 1000:1000`, no capabilities, read-only system, no host folders | Read the macOS command in `README.md` |
+| **Linux, Podman** ([`linux/`](./linux/)) | Rootless Podman: the container's root is your own unprivileged user, `USER 1000:1000`, no capabilities, read-only system, no host folders | Read the Linux command in `README.md` |
 | **Linux, microVM** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, separate kernel, no `--volume` flag) | Read `linux/start.sh` |
-| **Windows** ([`windows/`](./windows/)) | `wslc`: containers in a WSL virtual machine, `USER 1000:1000`, no capabilities, no host folders, `hostLoopback: none`. The system is not read-only (`wslc` has no such option) | Read the command in `windows/README.md` |
+| **Windows** ([`windows/`](./windows/)) | `wslc`: containers in a WSL virtual machine, `USER 1000:1000`, no capabilities, no host folders, `hostLoopback: none`. The system is not read-only (`wslc` has no such option) | Read the Windows command in `README.md` |
 
 ## Verifying where the image came from (supply chain)
 

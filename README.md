@@ -23,11 +23,11 @@ Pick your system and paste its command: [Windows](#windows) · [macOS](#macos) �
 
 Replace `rctswarm_YOUR_INVITE` with your own invite (or paste the invite on the page). Paste the whole command at once. Below each command is what every part of it does.
 
-**It never starts by itself.** The node runs in the background until you stop it or turn off the computer. To go on after that, paste the command again; your approval is kept. To stop it at once, use the line under each command.
+**Leave the window open.** Closing it, or Ctrl+C, stops the node within about a minute. It never starts by itself: to go on another day, paste the same command again; your approval is kept. An invite you got by message has these same commands, with your invite already in place.
 
 ### Windows
 
-No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem for Linux and asks for a restart, paste it again afterwards. More: [`windows/README.md`](./windows/README.md).
+No Docker needed; an up-to-date Windows 11. Paste into **PowerShell**. If it installs Windows Subsystem for Linux and asks for a restart, paste it again afterwards. More: [`windows/README.md`](./windows/README.md).
 
 ```powershell
 & {
@@ -50,7 +50,7 @@ No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem fo
   if (!(Test-Path $settings)) {
     New-Item -Force -ItemType Directory (Split-Path $settings) | Out-Null
     $gb = [math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory * 0.75 / 1GB)
-    Set-Content $settings "session:`n  memorySize: ${gb}GB`n  hostLoopback: none"
+    Set-Content $settings 'session:', "  memorySize: ${gb}GB", '  hostLoopback: none'
     if (!(& $wslc ps -q)) { & $wslc system session terminate }
   }
 
@@ -60,21 +60,50 @@ No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem fo
     'exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
   ) -join ' && '
 
-  & $wslc run -d --name rct-node --pull always `
-    --user 0:0 --cap-drop ALL `
-    --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP `
-    --tmpfs /tmp `
-    -v rct-node-data:/data `
-    -v rct-node-work:/workspace `
-    --dns 1.1.1.1 --dns 8.8.8.8 `
-    -p 127.0.0.1:4191:4191 `
-    -e RCT_ENGINE=wslc `
-    -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE `
-    --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c $start
+  $options = @(
+    '--name', 'rct-node', '--pull', 'always'
+    '--user', '0:0', '--cap-drop', 'ALL'
+    '--cap-add', 'NET_ADMIN', '--cap-add', 'SETUID', '--cap-add', 'SETGID', '--cap-add', 'SETPCAP'
+    '--tmpfs', '/tmp'
+    '-v', 'rct-node-data:/data'
+    '-v', 'rct-node-work:/workspace'
+    '--dns', '1.1.1.1', '--dns', '8.8.8.8'
+    '-p', '127.0.0.1:4191:4191'
+    '-e', 'RCT_ENGINE=wslc'
+    '-e', 'RCT_STOP_WITH_WINDOW=1'
+    '-e', 'RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE'
+    '--entrypoint', 'sh'
+  )
+  & $wslc run -d @options ghcr.io/sebthedoc/rct-node:latest -c $start
+  if ($LASTEXITCODE -ne 0) { return }
+
+  & $wslc exec rct-node sh -c "echo Your code:; until curl -sf http://127.0.0.1:4191/api/status | jq -r '.supervisor.code // empty' | grep .; do sleep 1; done"
+  Start-Process http://localhost:4191
+
+  while ($true) {
+    $system = Get-CimInstance Win32_OperatingSystem
+    $cpu = Get-CimInstance Win32_Processor
+    $gpu = Get-CimInstance Win32_VideoController | Select-Object -First 1
+    $disk = Get-PSDrive C
+    $load = @{
+      model = ($cpu | Select-Object -First 1).Name
+      gpu = $gpu.Name
+      cores = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+      cpuPercent = ($cpu | Measure-Object LoadPercentage -Average).Average
+      totalMb = [int]($system.TotalVisibleMemorySize / 1024)
+      freeMb = [int]($system.FreePhysicalMemory / 1024)
+      diskFreeGb = [int]($disk.Free / 1GB)
+      diskTotalGb = [int](($disk.Free + $disk.Used) / 1GB)
+    } | ConvertTo-Json -Compress
+    try {
+      Invoke-RestMethod http://127.0.0.1:4191/api/host-stats -Method Post -ContentType 'application/json' -Body $load -TimeoutSec 4 | Out-Null
+    } catch { }
+    Start-Sleep 5
+  }
 }
 ```
 
-**To stop it:** `& "$env:ProgramFiles\WSL\wslc.exe" rm -f rct-node`
+**To stop it at once:** `& "$env:ProgramFiles\WSL\wslc.exe" rm -f rct-node`
 
 **What it does**
 
@@ -83,7 +112,7 @@ No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem fo
 | `wsl --install`, `wsl --update` | Installs or updates Windows Subsystem for Linux if its container tool `wslc` is missing. Windows asks for permission. |
 | `rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
 | `$settings` | Writes the settings file of `wslc`, **only if you have none**: at most three quarters of the memory, and no access from containers to services on your own computer. Applies to every `wslc` container. |
-| `run -d --name rct-node` | Starts the node in the background. |
+| `run -d @options` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
 | `--user 0:0 --cap-drop ALL --cap-add …` | Takes away all special rights except the four needed to close the network and start the node (last three rows). The node itself runs without any. |
 | `--tmpfs /tmp` | Temporary files stay in memory and vanish when it stops. |
@@ -91,10 +120,14 @@ No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem fo
 | `--dns` | Looks up names from public servers, because your router is closed to it. |
 | `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
 | `-e RCT_ENGINE` | Tells the page which tool runs the node. |
+| `-e RCT_STOP_WITH_WINDOW=1` | Closing the window stops the node, within about a minute. |
 | `-e RCT_JOIN_TOKEN` | Your invite. |
 | `iptables …` | Closes your home network: router, printers, other computers. |
 | `ip6tables …` | Closes IPv6, which could be a way around that. |
 | `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
+| `exec rct-node sh -c "echo Your code: …"` | Prints your machine's code. Send it to Sebastian, who approves the machine by it. |
+| `Start-Process` | Opens the node's page in your browser. |
+| `while ($true) { … }` | Every 5 seconds tells the node how busy your computer is: processor and graphics card name, cores, load, memory and disk space, and no more. New work starts only when you are not using the power yourself. |
 
 ### macOS
 
@@ -114,8 +147,10 @@ else
     fi
   fi &&
   container system start --enable-kernel-install &&
-  container image pull ghcr.io/sebthedoc/rct-node:latest && {
+  container image pull --platform linux/arm64 ghcr.io/sebthedoc/rct-node:latest && {
+
     { container rm -f rct-node; docker rm -f rct-node; } >/dev/null 2>&1
+
     container run --rm --user 0:0 --entrypoint chown \
       -v rct-node-data:/data -v rct-node-work:/workspace \
       ghcr.io/sebthedoc/rct-node:latest 1000:1000 /data /workspace &&
@@ -131,17 +166,36 @@ else
       --dns 1.1.1.1 --dns 8.8.8.8 \
       -p 127.0.0.1:4191:4191 \
       -e RCT_ENGINE=apple \
+      -e RCT_STOP_WITH_WINDOW=1 \
       -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
       --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
         iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
         ip6tables -A OUTPUT ! -o lo -j REJECT &&
         exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
-      '
+      ' && {
+
+      container exec rct-node sh -c "echo Your code:; until curl -sf http://127.0.0.1:4191/api/status | jq -r '.supervisor.code // empty' | grep .; do sleep 1; done"
+      curl -s -m 3 -o /dev/null http://localhost:4191 && open http://localhost:4191
+
+      cpu=$(sysctl -n machdep.cpu.brand_string | tr -d '"\\')
+      gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}' | tr -d '"\\')
+      cores=$(sysctl -n hw.ncpu)
+      total=$(($(sysctl -n hw.memsize)/1048576))
+      while sleep 5; do
+        load=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}')
+        free=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}')
+        disk=$(df -Pk /System/Volumes/Data | awk 'END{printf "\"diskFreeGb\":%d,\"diskTotalGb\":%d", $4/1048576, $2/1048576}')
+        container exec rct-node curl -s -m 4 -X POST -H 'content-type: application/json' \
+          -d "{\"model\":\"$cpu\",\"gpu\":\"$gpu\",\"cores\":$cores,\"load\":$load,\"totalMb\":$total,\"freeMb\":$free,$disk}" \
+          http://127.0.0.1:4191/api/host-stats >/dev/null
+      done
+
+    }
   }
 fi
 ```
 
-**To stop it:** `container rm -f rct-node`
+**To stop it at once:** `container rm -f rct-node`
 
 **What it does**
 
@@ -162,42 +216,84 @@ fi
 | `--dns` | Looks up names from public servers, because your router is closed to it. |
 | `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
 | `-e RCT_ENGINE` | Tells the page which tool runs the node. |
+| `-e RCT_STOP_WITH_WINDOW=1` | Closing the window stops the node, within about a minute. |
 | `-e RCT_JOIN_TOKEN` | Your invite. |
 | `iptables …` | Closes your home network: router, printers, other computers. |
 | `ip6tables …` | Closes IPv6, which could be a way around that. |
 | `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
+| `exec rct-node sh -c "echo Your code: …"` | Prints your machine's code. Send it to Sebastian, who approves the machine by it. |
+| `open` | Opens the node's page in your browser. |
+| `while sleep 5 …` | Every 5 seconds tells the node how busy your computer is: processor and graphics card name, cores, load, memory and disk space, and no more. New work starts only when you are not using the power yourself. |
 
 ### Linux
 
-No Docker needed. Install Podman first (`sudo apt install --install-recommends podman uidmap`, `sudo dnf install podman`, `sudo pacman -S podman` or `sudo zypper install podman`), then paste into a terminal. More, including a microVM: [`linux/README.md`](./linux/README.md).
+No Docker needed. Paste into a terminal. More, including a microVM: [`linux/README.md`](./linux/README.md).
 
-```bash
-podman rm -f rct-node
-podman run -d --name rct-node --pull always \
-  --user 0:0 --cap-drop ALL \
-  --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
-  --security-opt no-new-privileges:true \
-  --read-only \
-  --pids-limit 8192 \
-  --tmpfs /tmp:size=256m,noexec,nosuid \
-  -v rct-node-data:/data \
-  -v rct-node-work:/workspace \
-  --dns 1.1.1.1 --dns 8.8.8.8 \
-  -p 127.0.0.1:4191:4191 \
-  -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
-  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
-    iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
-    ip6tables -A OUTPUT ! -o lo -j REJECT &&
-    exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
-  '
+```sh
+{
+  if ! command -v podman >/dev/null || ! command -v newuidmap >/dev/null; then
+    if command -v apt-get >/dev/null; then
+      sudo apt-get update && sudo apt-get install -y --install-recommends podman uidmap
+    elif command -v dnf >/dev/null; then
+      sudo dnf install -y podman
+    elif command -v pacman >/dev/null; then
+      sudo pacman -S --noconfirm podman
+    else
+      sudo zypper install -y podman
+    fi
+  fi
+
+  { podman rm -f rct-node; docker rm -f rct-node; } >/dev/null 2>&1
+
+  podman run -d --name rct-node --pull always \
+    --user 0:0 --cap-drop ALL \
+    --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
+    --security-opt no-new-privileges:true \
+    --read-only \
+    --pids-limit 8192 \
+    --tmpfs /tmp:size=256m,noexec,nosuid \
+    -v rct-node-data:/data \
+    -v rct-node-work:/workspace \
+    --dns 1.1.1.1 --dns 8.8.8.8 \
+    -p 127.0.0.1:4191:4191 \
+    -e RCT_STOP_WITH_WINDOW=1 \
+    -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
+    --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
+      iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
+      ip6tables -A OUTPUT ! -o lo -j REJECT &&
+      exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
+    ' && {
+
+    podman exec rct-node sh -c "echo Your code:; until curl -sf http://127.0.0.1:4191/api/status | jq -r '.supervisor.code // empty' | grep .; do sleep 1; done"
+    (xdg-open http://localhost:4191 >/dev/null 2>&1 &)
+
+    cpu=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo | tr -d '"\\')
+    gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 | tr -d '"\\')
+    cores=$(nproc)
+    total=$(awk '/^MemTotal/{printf "%d", $2/1024}' /proc/meminfo)
+    cpu_times() { awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat; }
+    before=$(cpu_times)
+    while sleep 5; do
+      now=$(cpu_times)
+      busy=$(echo "$before $now" | awk '{d=$4-$2; printf "%d", d ? 100*($3-$1)/d : 0}')
+      before=$now
+      free=$(awk '/^MemAvailable/{printf "%d", $2/1024}' /proc/meminfo)
+      curl -s -m 4 -X POST -H 'content-type: application/json' \
+        -d "{\"model\":\"$cpu\",\"gpu\":\"$gpu\",\"cores\":$cores,\"cpuPercent\":$busy,\"totalMb\":$total,\"freeMb\":$free}" \
+        http://127.0.0.1:4191/api/host-stats >/dev/null
+    done
+
+  }
+}
 ```
 
-**To stop it:** `podman rm -f rct-node`
+**To stop it at once:** `podman rm -f rct-node`
 
 **What it does**
 
 | Part | What it does |
 |---|---|
+| `apt-get`, `dnf`, `pacman` or `zypper` | Installs Podman if it is missing; `sudo` asks for your password. |
 | `podman rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
 | `podman run -d --name rct-node` | Starts the node in the background. |
 | `--pull always` | Fetches the newest version of the program first. |
@@ -209,39 +305,181 @@ podman run -d --name rct-node --pull always \
 | `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |
 | `--dns` | Looks up names from public servers, because your router is closed to it. |
 | `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
+| `-e RCT_STOP_WITH_WINDOW=1` | Closing the window stops the node, within about a minute. |
 | `-e RCT_JOIN_TOKEN` | Your invite. |
 | `iptables …` | Closes your home network: router, printers, other computers. |
 | `ip6tables …` | Closes IPv6, which could be a way around that. |
 | `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
+| `exec rct-node sh -c "echo Your code: …"` | Prints your machine's code. Send it to Sebastian, who approves the machine by it. |
+| `xdg-open` | Opens the node's page in your browser. |
+| `while sleep 5 …` | Every 5 seconds tells the node how busy your computer is: processor and graphics card name, cores, load, memory and no more. New work starts only when you are not using the power yourself. |
 
 ### Docker (any system)
 
-If you already use Docker. On Windows, paste into a WSL terminal, not PowerShell. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; to run from a clone with `./docker/start.sh`, see [`docker/README.md`](./docker/README.md).
+If you already use Docker. The commands differ only in how they read your computer's load. To run from a clone with `./docker/start.sh`, see [`docker/README.md`](./docker/README.md).
 
-```bash
-docker rm -f rct-node
-docker run -d --name rct-node --pull always \
-  --user 0:0 --cap-drop ALL \
-  --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
-  --security-opt no-new-privileges:true \
-  --read-only \
-  --pids-limit 8192 \
-  --tmpfs /tmp:size=256m,noexec,nosuid \
-  -v rct-node-data:/data \
-  -v rct-node-work:/workspace \
-  --dns 1.1.1.1 --dns 8.8.8.8 \
-  -p 127.0.0.1:4191:4191 \
-  -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
-  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
-    iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
-    ip6tables -A OUTPUT ! -o lo -j REJECT &&
-    exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
-  '
+<details>
+<summary><b>Docker on Windows</b> (PowerShell)</summary>
+
+```powershell
+& {
+  docker rm -f rct-node 2>$null | Out-Null
+
+  $start = @(
+    'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT'
+    'ip6tables -A OUTPUT ! -o lo -j REJECT'
+    'exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
+  ) -join ' && '
+
+  $options = @(
+    '--name', 'rct-node', '--pull', 'always'
+    '--user', '0:0', '--cap-drop', 'ALL'
+    '--cap-add', 'NET_ADMIN', '--cap-add', 'SETUID', '--cap-add', 'SETGID', '--cap-add', 'SETPCAP'
+    '--security-opt', 'no-new-privileges:true'
+    '--read-only'
+    '--pids-limit', '8192'
+    '--tmpfs', '/tmp:size=256m,noexec,nosuid'
+    '-v', 'rct-node-data:/data'
+    '-v', 'rct-node-work:/workspace'
+    '--dns', '1.1.1.1', '--dns', '8.8.8.8'
+    '-p', '127.0.0.1:4191:4191'
+    '-e', 'RCT_STOP_WITH_WINDOW=1'
+    '-e', 'RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE'
+    '--entrypoint', 'sh'
+  )
+  docker run -d @options ghcr.io/sebthedoc/rct-node:latest -c $start
+  if ($LASTEXITCODE -ne 0) { return }
+
+  docker exec rct-node sh -c "echo Your code:; until curl -sf http://127.0.0.1:4191/api/status | jq -r '.supervisor.code // empty' | grep .; do sleep 1; done"
+  Start-Process http://localhost:4191
+
+  while ($true) {
+    $system = Get-CimInstance Win32_OperatingSystem
+    $cpu = Get-CimInstance Win32_Processor
+    $gpu = Get-CimInstance Win32_VideoController | Select-Object -First 1
+    $disk = Get-PSDrive C
+    $load = @{
+      model = ($cpu | Select-Object -First 1).Name
+      gpu = $gpu.Name
+      cores = ($cpu | Measure-Object NumberOfLogicalProcessors -Sum).Sum
+      cpuPercent = ($cpu | Measure-Object LoadPercentage -Average).Average
+      totalMb = [int]($system.TotalVisibleMemorySize / 1024)
+      freeMb = [int]($system.FreePhysicalMemory / 1024)
+      diskFreeGb = [int]($disk.Free / 1GB)
+      diskTotalGb = [int](($disk.Free + $disk.Used) / 1GB)
+    } | ConvertTo-Json -Compress
+    try {
+      Invoke-RestMethod http://127.0.0.1:4191/api/host-stats -Method Post -ContentType 'application/json' -Body $load -TimeoutSec 4 | Out-Null
+    } catch { }
+    Start-Sleep 5
+  }
+}
 ```
 
-**To stop it:** `docker rm -f rct-node`
+</details>
 
-**What it does**
+<details>
+<summary><b>Docker on macOS</b> (Terminal)</summary>
+
+```sh
+{
+  docker rm -f rct-node >/dev/null 2>&1
+
+  docker run -d --name rct-node --pull always \
+    --user 0:0 --cap-drop ALL \
+    --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
+    --security-opt no-new-privileges:true \
+    --read-only \
+    --pids-limit 8192 \
+    --tmpfs /tmp:size=256m,noexec,nosuid \
+    -v rct-node-data:/data \
+    -v rct-node-work:/workspace \
+    --dns 1.1.1.1 --dns 8.8.8.8 \
+    -p 127.0.0.1:4191:4191 \
+    -e RCT_STOP_WITH_WINDOW=1 \
+    -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
+    --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
+      iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
+      ip6tables -A OUTPUT ! -o lo -j REJECT &&
+      exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
+    ' && {
+
+    docker exec rct-node sh -c "echo Your code:; until curl -sf http://127.0.0.1:4191/api/status | jq -r '.supervisor.code // empty' | grep .; do sleep 1; done"
+    curl -s -m 3 -o /dev/null http://localhost:4191 && open http://localhost:4191
+
+    cpu=$(sysctl -n machdep.cpu.brand_string | tr -d '"\\')
+    gpu=$(system_profiler SPDisplaysDataType 2>/dev/null | awk -F': ' '/Chipset Model/{print $2; exit}' | tr -d '"\\')
+    cores=$(sysctl -n hw.ncpu)
+    total=$(($(sysctl -n hw.memsize)/1048576))
+    while sleep 5; do
+      load=$(LC_ALL=C ps -A -o %cpu= | LC_ALL=C awk '{s+=$1} END{printf "%.1f", s/100}')
+      free=$(vm_stat | awk '/page size of/{p=$8} /^Pages (free|inactive|speculative):/{s+=$NF} END{printf "%d", s*p/1048576}')
+      disk=$(df -Pk /System/Volumes/Data | awk 'END{printf "\"diskFreeGb\":%d,\"diskTotalGb\":%d", $4/1048576, $2/1048576}')
+      curl -s -m 4 -X POST -H 'content-type: application/json' \
+        -d "{\"model\":\"$cpu\",\"gpu\":\"$gpu\",\"cores\":$cores,\"load\":$load,\"totalMb\":$total,\"freeMb\":$free,$disk}" \
+        http://127.0.0.1:4191/api/host-stats >/dev/null
+    done
+
+  }
+}
+```
+
+</details>
+
+<details>
+<summary><b>Docker on Linux</b> (terminal)</summary>
+
+```sh
+{
+  docker rm -f rct-node >/dev/null 2>&1
+
+  docker run -d --name rct-node --pull always \
+    --user 0:0 --cap-drop ALL \
+    --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP \
+    --security-opt no-new-privileges:true \
+    --read-only \
+    --pids-limit 8192 \
+    --tmpfs /tmp:size=256m,noexec,nosuid \
+    -v rct-node-data:/data \
+    -v rct-node-work:/workspace \
+    --dns 1.1.1.1 --dns 8.8.8.8 \
+    -p 127.0.0.1:4191:4191 \
+    -e RCT_STOP_WITH_WINDOW=1 \
+    -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE \
+    --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c '
+      iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
+      ip6tables -A OUTPUT ! -o lo -j REJECT &&
+      exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
+    ' && {
+
+    docker exec rct-node sh -c "echo Your code:; until curl -sf http://127.0.0.1:4191/api/status | jq -r '.supervisor.code // empty' | grep .; do sleep 1; done"
+    (xdg-open http://localhost:4191 >/dev/null 2>&1 &)
+
+    cpu=$(awk -F': ' '/^model name/{print $2; exit}' /proc/cpuinfo | tr -d '"\\')
+    gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1 | tr -d '"\\')
+    cores=$(nproc)
+    total=$(awk '/^MemTotal/{printf "%d", $2/1024}' /proc/meminfo)
+    cpu_times() { awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $2+$3+$4+$5+$6+$7+$8+$9}' /proc/stat; }
+    before=$(cpu_times)
+    while sleep 5; do
+      now=$(cpu_times)
+      busy=$(echo "$before $now" | awk '{d=$4-$2; printf "%d", d ? 100*($3-$1)/d : 0}')
+      before=$now
+      free=$(awk '/^MemAvailable/{printf "%d", $2/1024}' /proc/meminfo)
+      curl -s -m 4 -X POST -H 'content-type: application/json' \
+        -d "{\"model\":\"$cpu\",\"gpu\":\"$gpu\",\"cores\":$cores,\"cpuPercent\":$busy,\"totalMb\":$total,\"freeMb\":$free}" \
+        http://127.0.0.1:4191/api/host-stats >/dev/null
+    done
+
+  }
+}
+```
+
+</details>
+
+**To stop it at once:** `docker rm -f rct-node`
+
+**What they do**
 
 | Part | What it does |
 |---|---|
@@ -256,10 +494,14 @@ docker run -d --name rct-node --pull always \
 | `-v rct-node-data`, `-v rct-node-work` | Two storage areas of the node's own, for its settings and its work. **None of your folders is shared.** |
 | `--dns` | Looks up names from public servers, because your router is closed to it. |
 | `-p 127.0.0.1:4191:4191` | Opens the node's page to this computer only. |
+| `-e RCT_STOP_WITH_WINDOW=1` | Closing the window stops the node, within about a minute. |
 | `-e RCT_JOIN_TOKEN` | Your invite. |
 | `iptables …` | Closes your home network: router, printers, other computers. |
 | `ip6tables …` | Closes IPv6, which could be a way around that. |
 | `exec setpriv …` | Only now starts the node, as an ordinary user with no special rights. If closing the network failed, it does not start. |
+| `exec rct-node sh -c "echo Your code: …"` | Prints your machine's code. Send it to Sebastian, who approves the machine by it. |
+| `open`, `xdg-open` or `Start-Process` | Opens the node's page in your browser. |
+| `while …` | Every 5 seconds tells the node how busy your computer is: processor and graphics card name, cores, load, memory and on macOS and Windows disk space, and no more. New work starts only when you are not using the power yourself. |
 
 ## Joining
 
@@ -276,9 +518,9 @@ Before approval the node gets nothing. After approval it downloads the agent and
 | Directory | For whom | Sandbox | Start |
 |---|---|---|---|
 | [`docker/`](./docker/) | You already use Docker | Locked-down container (`cap_drop: ALL`, `read_only`, no host mounts, no root) | `./docker/start.sh` |
-| [`mac/`](./mac/) | macOS **without Docker** (Apple silicon, macOS 26+) | Apple's `container`: a small virtual machine per container | One command, see [`mac/README.md`](./mac/README.md) |
-| [`linux/`](./linux/) | Linux **without Docker** | Rootless Podman, or a `krunvm` microVM (`KVM`) | One command, see [`linux/README.md`](./linux/README.md) |
-| [`windows/`](./windows/) | Windows **without Docker** | `wslc`, the container tool in Windows Subsystem for Linux | One command, see [`windows/README.md`](./windows/README.md) |
+| [`mac/`](./mac/) | macOS **without Docker** (Apple silicon, macOS 26+) | Apple's `container`: a small virtual machine per container | [One command](#macos) |
+| [`linux/`](./linux/) | Linux **without Docker** | Rootless Podman, or a `krunvm` microVM (`KVM`) | [One command](#linux) |
+| [`windows/`](./windows/) | Windows **without Docker** | `wslc`, the container tool in Windows Subsystem for Linux | [One command](#windows) |
 | [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4191` only | Automatic |
 
 ## Auditability and security
@@ -289,11 +531,11 @@ Read [SECURITY.md](./SECURITY.md): it lists everything this repository does, wha
 
 See [PROTOCOL.md](./PROTOCOL.md) for the proposal on how CPU, RAM, disk and subscription data reach Remote Unlimited in the `hello` and `pong` messages.
 
-## Show the host computer's processor and load (optional)
+## Show the host computer's processor and load
 
-The container sees only its own sandbox (with Docker Desktop, only Docker's virtual machine). To show what the computer itself is, and is doing, paste one of these into a terminal on the host and leave it open. Nothing is installed or downloaded. Every 5 seconds it sends the processor and graphics card names, cores, load, total and free memory and disk space to the node's own page on `localhost`, which passes them to the owner. No new jobs start while the computer is busy. Stop it with Ctrl+C.
+The commands above already do this. Only if you started the node another way (`./docker/start.sh` or a microVM), paste one of these into a terminal on the host and leave it open. The container sees only its own sandbox; this sends the processor and graphics card names, cores, load, total and free memory and disk space to the node's own page on `localhost`, which passes them to the owner. Nothing is installed or downloaded. Stop it with Ctrl+C.
 
-**Memory.** With Docker Desktop, jobs can use only what Docker's virtual machine gets, often a small part of the computer. The [`mac/`](./mac/README.md) and [`windows/`](./windows/README.md) commands do not use Docker and give up to three quarters with nothing to set. To stay on Docker Desktop, raise Settings → Resources → *Memory limit* (macOS) or `memory=` under `[wsl2]` in `%UserProfile%\.wslconfig` (Windows). Docker Engine on Linux has no such limit.
+**Memory.** With Docker Desktop, jobs can use only what Docker's virtual machine gets, often a small part of the computer. The [macOS](#macos) and [Windows](#windows) commands do not use Docker and give up to three quarters with nothing to set. To stay on Docker Desktop, raise Settings → Resources → *Memory limit* (macOS) or `memory=` under `[wsl2]` in `%UserProfile%\.wslconfig` (Windows). Docker Engine on Linux has no such limit.
 
 Separately, the node measures its own speed once per start: a floating point loop on one core and on all cores, and a matrix multiplication (GFLOPS).
 

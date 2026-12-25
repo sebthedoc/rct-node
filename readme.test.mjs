@@ -1,23 +1,30 @@
-// The front page repeats each platform's start command. This keeps the copies identical.
+// The start commands exist once, on the front page; the invites of Remote Unlimited copy them from there.
 // Run: node --test readme.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
-const startCommand = (text) =>
-  [...text.matchAll(/```(?:powershell|sh|bash)\n([\s\S]*?)\n```/g)]
-    .map((m) => m[1])
-    .find((c) => c.includes('ghcr.io/sebthedoc/rct-node:latest'));
-
 const front = read('./README.md');
-for (const [heading, dir] of [['Windows', 'windows'], ['macOS', 'mac'], ['Linux', 'linux'], ['Docker (any system)', 'docker']]) {
-  test(`the front page shows the ${heading} command from ${dir}/README.md`, () => {
-    const section = front.split(`\n### ${heading}\n`)[1]?.split(/\n##+ /)[0];
-    assert.ok(section, `README.md has no "### ${heading}" section`);
-    const expected = startCommand(read(`./${dir}/README.md`));
-    assert.ok(expected, `${dir}/README.md has no start command`);
-    assert.equal(startCommand(section), expected);
+const MARKS = {
+  windows: '\n### Windows\n', mac: '\n### macOS\n', linux: '\n### Linux\n',
+  'windows-docker': '<b>Docker on Windows</b>', 'mac-docker': '<b>Docker on macOS</b>', 'linux-docker': '<b>Docker on Linux</b>',
+};
+const closing = read('./SECURITY.md').match(/```sh\n(iptables[\s\S]*?)\n```/)[1].split(' &&\n');
+
+for (const [id, mark] of Object.entries(MARKS)) {
+  test(`the ${id} command`, () => {
+    const [, lang, command] = front.split(mark)[1].match(/```(powershell|sh)\n([\s\S]*?)\n```/);
+    assert.equal(lang, id.startsWith('windows') ? 'powershell' : 'sh');
+    assert.equal(command.split('rctswarm_YOUR_INVITE').length, 2, 'one place for the invite');
+    for (const line of closing) assert.ok(command.includes(line), `the same as in SECURITY.md: ${line}`);
+    for (const must of ['RCT_STOP_WITH_WINDOW=1', '127.0.0.1:4191:4191', 'Your code:', '/api/host-stats']) assert.ok(command.includes(must), must);
+    assert.doesNotMatch(command, /[^\x20-\x7e\n]|[ \t]$/m, 'plain characters, no space at the end of a line');
+    if (lang === 'sh') for (const sh of ['bash', 'zsh']) {
+      const r = spawnSync(sh, ['-n'], { input: command, encoding: 'utf8' });
+      if (!r.error) assert.equal(r.status, 0, r.stderr);
+    }
   });
 }
 
