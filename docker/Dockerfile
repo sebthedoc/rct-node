@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates curl git ripgrep jq procps psmisc \
       python3 python3-pip python3-venv \
       python3-numpy python3-scipy python3-pandas build-essential \
-      tini \
+      tini iptables \
     && rm -rf /var/lib/apt/lists/*
 
 # Pre-install coding agent CLIs (best-effort so builds stay resilient if a package renames).

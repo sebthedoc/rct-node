@@ -25,9 +25,29 @@ It is not a login, a pairing token or an API token: no sessions, projects, files
 
 ## What the relay owner can do on your machine
 
-**Once approved, the owner — and AI agents of the owner that they have given your machine to — can run any shell command inside your container**, several at once, and read the output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; with Docker Compose it also cannot reach your home network, with plain `docker run`, Apple's `container` and `wslc` assume it can. Stop the container to end it (`docker stop rct-node`).
+**Once approved, the owner — and AI agents of the owner that they have given your machine to — can run any shell command inside your container**, several at once, and read the output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; nor, with Docker Compose or the commands in this repository for Docker, macOS and Windows, your home network (below). With `krunvm` and Podman (`linux/`) assume it can reach your home network. Stop the container to end it (`docker stop rct-node`).
 
 The node also runs whatever agent the relay ships.
+
+## Your home network is closed in the command itself
+
+The start commands for Docker, macOS and Windows do this, in plain sight, before the node starts:
+
+```sh
+iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
+ip6tables -A OUTPUT ! -o lo -j REJECT &&
+exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh
+```
+
+1. No new connections to private addresses: your router, printers, network drives, other computers, and this computer through the container's gateway.
+2. No IPv6 at all, because home devices can have public IPv6 addresses.
+3. The node starts as an unprivileged user without any capability, so nothing in it can remove the rules. The container starts as root with four capabilities only for these lines. If a rule fails, the node does not start.
+
+Names are looked up from public servers (`--dns`), as your router no longer answers. The rules are set by the `iptables` program in the image. To test the result, use your own router's address (`docker`, `container` or `wslc`); it must print `blocked`:
+
+```sh
+docker exec -u 1000 rct-node sh -c "curl -s -m 5 -o /dev/null http://192.168.1.1 && echo OPEN || echo blocked"
+```
 
 ## How each platform isolates the run
 

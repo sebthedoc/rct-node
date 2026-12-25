@@ -93,7 +93,7 @@ function readCgroupMemoryLimitMb() {
   return null;
 }
 
-const TELEMETRY_INTERVAL_MS = Number(process.env.RCT_TELEMETRY_INTERVAL_MS || 60_000);
+const TELEMETRY_INTERVAL_MS = Number(process.env.RCT_TELEMETRY_INTERVAL_MS || 5_000);
 const WORKSPACE_DIR = process.env.RCT_WORKSPACE || '/workspace';
 
 // Nothing slow is ever awaited by a request: a tool that hangs must not take
@@ -136,6 +136,17 @@ function readDiskStats(targetPath = '/') {
   }
 }
 
+// Walking our folders is the costly part: once a minute.
+let disk = null;
+let diskAt = 0;
+function diskStats() {
+  if (!disk || Date.now() - diskAt > 60_000) {
+    disk = readDiskStats('/');
+    diskAt = Date.now();
+  }
+  return disk;
+}
+
 let prevCpuTimes = sampleCpuTimes();
 function sampleCpuTimes() {
   const cpus = os.cpus();
@@ -162,7 +173,6 @@ let cachedResourcesAt = 0;
 
 function getResources(cfg) {
   const now = Date.now();
-  // Sample at most once per minute to keep container overhead negligible.
   if (cachedResources && now - cachedResourcesAt < TELEMETRY_INTERVAL_MS) {
     return {
       ...cachedResources,
@@ -203,7 +213,7 @@ function getResources(cfg) {
       cgroupLimited: cgroupMemLimitMb !== null,
       configuredCapMb: cfg.maxRamMb ?? null,
     },
-    disk: readDiskStats('/'),
+    disk: diskStats(),
     mode: cfg.maxCpuPercent || cfg.maxRamMb || cgroupMemLimitMb ? 'limited' : 'unlimited',
   };
   cachedResourcesAt = now;
@@ -235,7 +245,7 @@ function getSubscriptions() {
       bin: 'claude',
       installed: commandExists('claude'),
       signedIn: fileExists('.claude', '.credentials.json') || Boolean(process.env.ANTHROPIC_API_KEY),
-      loginHint: 'docker exec -it rct-node claude',
+      loginHint: 'docker exec -it -u 1000 rct-node claude',
       optional: true,
     },
     {
@@ -244,7 +254,7 @@ function getSubscriptions() {
       bin: 'codex',
       installed: commandExists('codex'),
       signedIn: fileExists('.codex', 'auth.json') || Boolean(process.env.OPENAI_API_KEY),
-      loginHint: 'docker exec -it rct-node codex login',
+      loginHint: 'docker exec -it -u 1000 rct-node codex login',
       optional: true,
     },
     {
@@ -253,7 +263,7 @@ function getSubscriptions() {
       bin: 'opencode',
       installed: commandExists('opencode'),
       signedIn: fileExists('.local', 'share', 'opencode', 'auth.json'),
-      loginHint: 'docker exec -it rct-node opencode auth login',
+      loginHint: 'docker exec -it -u 1000 rct-node opencode auth login',
       optional: true,
     },
     {

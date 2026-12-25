@@ -19,17 +19,16 @@
 
 ## 2. One-command start (prebuilt GHCR image)
 
-To start only the `rct-node` container without cloning (note: without Compose there is no egress filtering of your home network):
+To start only the `rct-node` container without cloning (its first lines close your home network, see [SECURITY.md](../SECURITY.md); the rest of the internet stays open):
 
 ```bash
 docker rm -f rct-node; docker run -d --pull always --name rct-node --restart unless-stopped \
-  --user 1000:1000 \
-  --cap-drop=ALL --security-opt no-new-privileges:true \
-  --read-only --pids-limit 8192 \
+  --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 \
+  --security-opt no-new-privileges:true --read-only --pids-limit 8192 \
   --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
   -p 127.0.0.1:4191:4191 \
   -v rct-node-data:/data \
-  ghcr.io/sebthedoc/rct-node:latest
+  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
 ```
 
 > **Digest pinning (`@sha256:...`):** to make sure the image never changes unnoticed, use the `@sha256:...` digest from the GitHub Actions summary instead of the `:latest` tag.

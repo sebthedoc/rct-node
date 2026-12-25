@@ -81,13 +81,12 @@ jobs:
       - name: Smoke test the documented docker run command
         run: |
           docker run -d --name rct-node --restart unless-stopped \
-            --user 1000:1000 \
-            --cap-drop=ALL --security-opt no-new-privileges:true \
-            --read-only --pids-limit 8192 \
+            --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 \
+            --security-opt no-new-privileges:true --read-only --pids-limit 8192 \
             --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
             -p 127.0.0.1:4191:4191 \
             -v rct-node-data:/data \
-            "${{ steps.meta.outputs.image }}:${{ github.sha }}"
+            --entrypoint sh "${{ steps.meta.outputs.image }}:${{ github.sha }}" -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
           sleep 10
           docker logs rct-node
           curl -fsS http://127.0.0.1:4191/api/status
@@ -95,3 +94,11 @@ jobs:
           # Another web page must not be able to change the settings.
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: text/plain' -d '{}' http://127.0.0.1:4191/api/config)" = 403
           test "$(docker inspect -f '{{.RestartCount}}' rct-node)" = 0
+          # The home network and this computer are closed, the internet is open, and no process keeps a privilege.
+          gw=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' rct-node)
+          python3 -m http.server 4978 --bind 0.0.0.0 >/dev/null 2>&1 &
+          sleep 2
+          docker run --rm --entrypoint curl "${{ steps.meta.outputs.image }}:${{ github.sha }}" -fsS -m 5 -o /dev/null "http://$gw:4978"
+          if docker exec -u 1000 rct-node curl -s -m 5 -o /dev/null "http://$gw:4978"; then echo "home network is open"; exit 1; fi
+          docker exec -u 1000 rct-node curl -fsS -m 15 -o /dev/null https://github.com
+          docker exec rct-node sh -c 'grep -H CapEff /proc/1/status; test "$(stat -c %u /proc/1)" = 1000; grep -q "CapEff:.0000000000000000" /proc/1/status; grep -q "CapBnd:.0000000000000000" /proc/1/status'
