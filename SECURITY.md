@@ -1,5 +1,7 @@
 # Security and transparency (audit guide)
 
+**Remote commands are the purpose, not a flaw.** This program exists so that the relay owner and their AI agents can use your computer's processor and memory by running commands on it, **only inside the container**. What to check here is therefore not whether they can run commands (they can, any command), but whether the container keeps them away from the rest of your computer.
+
 The principle of this repository is **as little code as possible, easy to check**. You can read the whole repository in a few minutes and confirm that there is no hidden host access or unexplained network traffic.
 
 ## What this project NEVER does

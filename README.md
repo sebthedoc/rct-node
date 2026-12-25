@@ -4,6 +4,25 @@ Your computer is idle most of the day. With this program you can give its spare 
 
 The research is done with AI agents: they form ideas, try to break them, and run simulations and checks that need a lot of computing. Your computer runs a part of that computing.
 
+## Running our work on your computer is the whole point
+
+**You let Sebastian Sonntag and the research's AI agents run programs on your computer's processor and memory, but only inside a container.** That is not a side effect or a hidden risk: it is what this program is for, and no work runs before you start it and your computer is approved.
+
+| Inside the container, they can | They get no access to |
+|---|---|
+| Run any command or program | Your files and folders, passwords and browser |
+| Use your processor and memory, within the limits you set | Your other programs |
+| Store work in the container's own storage, on your disk | Your home network: router, printers, other computers \* |
+| Use the internet through your connection | Your computer once you stop the container: everything there ends |
+
+The container is told a few facts about the computer, so that work starts only when there is room: processor and graphics card name, load, memory and disk space.
+
+**What is left to trust:** no container is perfectly sealed, and the start command fetches the newest version each time. So take part if you know who invited you and want to help the research. It also uses electricity, and a laptop's fans may spin up. Details: [SECURITY.md](./SECURITY.md).
+
+\* With every start command on this page. The separate `krunvm` script in [`linux/`](./linux/) does not close the home network.
+
+## Taking part
+
 **An example:** [*The Price of Being Right*](https://github.com/sebthedoc/the-price-of-being-right), an open work on why market prices can stay wrong for a long time although anyone who corrects them could gain. Its texts, proofs, programs and also its failures are public.
 
 **Want to take part?** Write to Sebastian Sonntag: [sebastian.sonntag@tuni.fi](mailto:sebastian.sonntag@tuni.fi). You get an invite with one command to paste, for [Windows](#windows), [macOS](#macos) or [Linux](#linux), with or without [Docker](#docker-any-system).
@@ -12,7 +31,6 @@ The research is done with AI agents: they form ideas, try to break them, and run
 
 **You stay in control.** While it runs, a page on your own computer shows what is being studied, how far it is, what runs at this moment and how much you have given. From the same page you can stop new work, pause everything at once, or limit the processor and memory it may use.
 
-- **Kept apart from your files** — Sebastian Sonntag and the research's AI agents run commands on your computer only inside a container, which sees none of your folders.
 - **Outbound only** — no port forwarding, no static IP.
 - **Nothing to buy** — processor and memory are enough; no AI subscription is needed.
 - **Open and auditable** — all the code is here, and [SECURITY.md](./SECURITY.md) says what it can and cannot do.
