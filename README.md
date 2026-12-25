@@ -2,7 +2,7 @@
 
 A lightweight, isolated and fully transparent compute node that anyone can run on their own machine to give **CPU and RAM** (and, if they want, their own AI subscriptions) to **Remote Unlimited**.
 
-- **One OCI/Docker image, four easy ways to run it** — pick yours below.
+- **One OCI/Docker image, four easy ways to run it** — [Windows](#windows), [macOS](#macos), [Linux](#linux) or [Docker](#docker-any-system).
 - **Outbound only** — no port forwarding, no static IP.
 - **No AI subscription required** — a machine helps with CPU and RAM alone.
 - **Open and auditable** — every start script is small (~30–60 lines). See [SECURITY.md](./SECURITY.md).
@@ -31,7 +31,43 @@ While it runs, a page on your own computer shows what is being studied, how far 
 
 ## Quick start
 
-### With Docker (prebuilt image)
+Pick your system and paste its command: [Windows](#windows) · [macOS](#macos) · [Linux](#linux) · [Docker](#docker-any-system). Then open **http://localhost:4191**: the page shows the research, the load and its history, and every command that runs. There you can pause, set limits and change the connection.
+
+In the Windows and macOS commands, replace `rctswarm_YOUR_INVITE` with your own invite. With Linux and Docker, paste the invite on the page, or add `-e RCT_JOIN_TOKEN=rctswarm_...` before `--entrypoint`.
+
+### Windows
+
+No Docker needed. Paste into **PowerShell**. If it installs Windows Subsystem for Linux and asks for a restart, paste it again afterwards. What it does, step by step: [`windows/README.md`](./windows/README.md).
+
+```powershell
+$w="$env:ProgramFiles\WSL\wslc.exe"; if(!(Test-Path $w)){wsl --install --no-distribution; wsl --update}; if(!(Test-Path $w)){Write-Host 'Restart the computer, then paste this command again.'; cmd /c exit 1}else{& $w rm -f rct-node 2>$null|Out-Null; if(Get-Command docker -ErrorAction SilentlyContinue){docker rm -f rct-node 2>$null|Out-Null}; $s="$env:LOCALAPPDATA\wslc\settings.yaml"; if(!(Test-Path $s)){New-Item -Force -ItemType Directory (Split-Path $s)|Out-Null; $m=[math]::Floor((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory*0.75/1GB); Set-Content $s "session:`n  memorySize: ${m}GB`n  hostLoopback: none"; if(!(& $w ps -q)){& $w system session terminate}}; & $w run -d --pull always --name rct-node --restart always --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 --tmpfs /tmp -v rct-node-data:/data -v rct-node-work:/workspace -p 127.0.0.1:4191:4191 -e RCT_ENGINE=wslc -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'}
+```
+
+### macOS
+
+No Docker needed. Apple silicon and macOS 26 or newer; on an older Mac use [Docker](#docker-any-system). Paste into **Terminal**. If the page does not open, see [`mac/README.md`](./mac/README.md), which also explains each step.
+
+```sh
+if [ "$(uname -m)" != arm64 ] || [ "$(sw_vers -productVersion | cut -d. -f1)" -lt 26 ]; then echo "This needs an Apple silicon Mac and macOS 26 or newer. Ask for the Docker command."; false; else { command -v container >/dev/null || if command -v brew >/dev/null; then brew install container; else p=$(mktemp -d)/container.pkg; curl -fLo "$p" https://github.com/apple/container/releases/download/1.8.0/container-1.8.0-installer-signed.pkg && sudo installer -pkg "$p" -target /; fi; } && container system start --enable-kernel-install && container image pull ghcr.io/sebthedoc/rct-node:latest && { { container rm -f rct-node; docker rm -f rct-node; } >/dev/null 2>&1; container run --rm --user 0:0 --entrypoint chown -v rct-node-data:/data -v rct-node-work:/workspace ghcr.io/sebthedoc/rct-node:latest 1000:1000 /data /workspace && container run -d --name rct-node --cpus $(sysctl -n hw.ncpu) --memory $(($(sysctl -n hw.memsize)*3/4/1073741824))G --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 --read-only --tmpfs /tmp -v rct-node-data:/data -v rct-node-work:/workspace -p 127.0.0.1:4191:4191 -e RCT_ENGINE=apple -e RCT_JOIN_TOKEN=rctswarm_YOUR_INVITE --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'; }; fi
+```
+
+### Linux
+
+No Docker needed. Install Podman first (`sudo apt install --install-recommends podman uidmap`, `sudo dnf install podman`, `sudo pacman -S podman` or `sudo zypper install podman`), then paste into a terminal. More, including a microVM: [`linux/README.md`](./linux/README.md).
+
+```bash
+podman rm -f rct-node; podman run -d --pull always --name rct-node --restart unless-stopped \
+  --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 \
+  --security-opt no-new-privileges:true --read-only --pids-limit 8192 \
+  --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
+  -p 127.0.0.1:4191:4191 \
+  -v rct-node-data:/data \
+  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
+```
+
+### Docker (any system)
+
+If you already use Docker. On Windows, paste into a WSL terminal, not PowerShell. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; to run from a clone with `./docker/start.sh`, see [`docker/README.md`](./docker/README.md).
 
 ```bash
 docker rm -f rct-node; docker run -d --pull always --name rct-node --restart unless-stopped \
@@ -42,14 +78,6 @@ docker rm -f rct-node; docker run -d --pull always --name rct-node --restart unl
   -v rct-node-data:/data \
   --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
 ```
-
-Open **http://localhost:4191**. The multi-arch `amd64`+`arm64` image is built by GitHub Actions; see [`docker/README.md`](./docker/README.md).
-
-### From the repository / without Docker
-
-1. macOS, Windows and Linux: paste the command from [`mac/`](./mac/README.md), [`windows/`](./windows/README.md) or [`linux/`](./linux/README.md). `docker/`: run the start script.
-2. Open **http://localhost:4191**.
-3. The page shows the research, the load and its history, and every command that runs. There you can pause, set limits and change the connection.
 
 ## Joining
 
