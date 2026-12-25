@@ -115,6 +115,7 @@
       </div>
       <p id="benchLine"></p>
       <p id="hostLine"></p>
+      <p id="stopLine"></p>
       <details>
         <summary>Show this computer's own load and memory (optional, nothing to install)</summary>
         <p>The container only sees its own sandbox. Paste the line for your system into a terminal on this computer and
@@ -223,6 +224,9 @@
         ? `This computer${host.model ? ' (' + host.model.replace(/[<>&]/g, '') + ')' : ''}: ${host.busyCores} of ${host.cores} cores in use · ${gb(host.freeMb)} of ${gb(host.totalMb)} memory free`
         : '';
 
+      document.getElementById('stopLine').textContent = data.stopsWithWindow
+        ? 'To stop, close the window where you pasted the command. The node stops within about a minute.' : '';
+
       if (!document.getElementById('serverUrl').value) {
         document.getElementById('serverUrl').value = config.serverUrl;
         document.getElementById('label').value = config.label;
@@ -283,8 +287,13 @@
         document.getElementById('hostCommands').append(title, pre);
       }
     });
-    load();
-    setInterval(load, 5000);
+    const refresh = () => load().catch(() => {
+      const badge = document.getElementById('modeBadge');
+      badge.textContent = 'Stopped';
+      badge.className = 'badge warn';
+    });
+    refresh();
+    setInterval(refresh, 5000);
   </script>
 </body>
 </html>

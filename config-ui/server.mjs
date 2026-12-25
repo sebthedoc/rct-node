@@ -314,6 +314,23 @@ export function parseHostStats(body) {
 let bench = null;
 if (process.env.RCT_BENCH !== '0') setTimeout(() => benchmark().then((r) => { bench = r; }).catch(() => {}), 1000);
 
+// RCT_STOP_WITH_WINDOW=1 (in the invite's command): the lender's window sends the
+// figures above, so when it is closed they stop and so does the container. Counted
+// in ticks, not by the clock: a computer that slept has not closed its window.
+export function windowWatch(limit, onClosed) {
+  let missed = 0;
+  return { beat: () => { missed = 0; }, tick: () => { if (++missed === limit) onClosed(); } };
+}
+let onBeat = () => {};
+if (process.env.RCT_STOP_WITH_WINDOW === '1') {
+  const watch = windowWatch(12, () => {
+    console.log('[rct-node] The window that started this node is closed: stopping');
+    process.exit(0); // the entrypoint ends with it, and so the container
+  });
+  onBeat = watch.beat;
+  setInterval(watch.tick, 5000);
+}
+
 const freshHost = () => (hostStats && Date.now() - hostStats.at < HOST_STATS_FRESH_MS ? hostStats : null);
 
 function getSupervisorStatus() {
@@ -374,6 +391,7 @@ const server = http.createServer(async (req, res) => {
       subscriptions: getSubscriptions(),
       supervisor: getSupervisorStatus(),
       versions: getVersions(),
+      stopsWithWindow: process.env.RCT_STOP_WITH_WINDOW === '1',
     });
   }
 
@@ -391,6 +409,7 @@ const server = http.createServer(async (req, res) => {
       const stats = parseHostStats(JSON.parse((await readBody(req)) || '{}'));
       if (!stats) return sendJson(res, 400, { ok: false, error: 'cores and totalMb are needed' });
       hostStats = { ...stats, at: Date.now() };
+      onBeat();
       fs.writeFileSync(HOST_STATS_FILE, JSON.stringify(hostStats));
       return sendJson(res, 200, { ok: true });
     } catch (err) {
