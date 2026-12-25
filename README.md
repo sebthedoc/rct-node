@@ -1,33 +1,21 @@
-# rct-node — Remote Unlimited Compute Node
+# Lend your computer to scientific research
 
-A lightweight, isolated and fully transparent compute node that anyone can run on their own machine to give **CPU and RAM** (and, if they want, their own AI subscriptions) to **Remote Unlimited**.
+Your computer is idle most of the day. With this program you can give its spare **computing power (processor and memory)** to the scientific research of **Sebastian Sonntag**, Tampere University.
 
-- **One OCI/Docker image, four easy ways to run it** — [Windows](#windows), [macOS](#macos), [Linux](#linux) or [Docker](#docker-any-system).
-- **Outbound only** — no port forwarding, no static IP.
-- **No AI subscription required** — a machine helps with CPU and RAM alone.
-- **Open and auditable** — every start script is small (~30–60 lines). See [SECURITY.md](./SECURITY.md).
+The research is done with AI agents: they form ideas, try to break them, and run simulations and checks that need a lot of computing. Your computer runs a part of that computing.
 
-## Lend your computer to research
+**An example:** [*The Price of Being Right*](https://github.com/sebthedoc/the-price-of-being-right), an open work on why market prices can stay wrong for a long time although anyone who corrects them could gain. Its texts, proofs, programs and also its failures are public.
 
-Your idle computer can help science. With Remote Unlimited, AI agents do research: they form ideas, try to break them, and run simulations and checks that need a lot of computing. This repository is the part you run at home.
-
-**An example of what is done with it:** [*The Price of Being Right*](https://github.com/sebthedoc/the-price-of-being-right), an open work on why market prices can stay wrong for a long time although anyone who corrects them could gain. Its texts, proofs, programs and also its failures are public.
-
-**Want to take part?** Write to Sebastian Sonntag, Tampere University: [sebastian.sonntag@tuni.fi](mailto:sebastian.sonntag@tuni.fi). You get an invite with one command to paste, for Windows, macOS or Linux, with or without Docker.
+**Want to take part?** Write to Sebastian Sonntag: [sebastian.sonntag@tuni.fi](mailto:sebastian.sonntag@tuni.fi). You get an invite with one command to paste, for [Windows](#windows), [macOS](#macos) or [Linux](#linux), with or without [Docker](#docker-any-system).
 
 **You are credited.** Those who lend computing power are named in the acknowledgements of the research they helped, if they wish.
 
-While it runs, a page on your own computer shows what is being studied, how far it is, what runs at this moment and how much you have given. From the same page you can stop new work, pause everything at once, or limit the processor and memory it may use.
+**You stay in control.** While it runs, a page on your own computer shows what is being studied, how far it is, what runs at this moment and how much you have given. From the same page you can stop new work, pause everything at once, or limit the processor and memory it may use.
 
-## Layout
-
-| Directory | For whom | Sandbox | Start |
-|---|---|---|---|
-| [`docker/`](./docker/) | You already use Docker | Locked-down container (`cap_drop: ALL`, `read_only`, no host mounts, no root) | `./docker/start.sh` |
-| [`mac/`](./mac/) | macOS **without Docker** (Apple silicon, macOS 26+) | Apple's `container`: a small virtual machine per container | One command, see [`mac/README.md`](./mac/README.md) |
-| [`linux/`](./linux/) | Linux **without Docker** | Rootless Podman, or a `krunvm` microVM (`KVM`) | One command, see [`linux/README.md`](./linux/README.md) |
-| [`windows/`](./windows/) | Windows **without Docker** | `wslc`, the container tool in Windows Subsystem for Linux | One command, see [`windows/README.md`](./windows/README.md) |
-| [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4191` only | Automatic |
+- **Kept apart from your files** — Sebastian Sonntag and the research's AI agents run commands on your computer only inside a container, which sees none of your folders.
+- **Outbound only** — no port forwarding, no static IP.
+- **Nothing to buy** — processor and memory are enough; no AI subscription is needed.
+- **Open and auditable** — all the code is here, and [SECURITY.md](./SECURITY.md) says what it can and cannot do.
 
 ## Quick start
 
@@ -81,11 +69,23 @@ docker rm -f rct-node; docker run -d --pull always --name rct-node --restart unl
 
 ## Joining
 
+The computing is handed out by Remote Unlimited, the software Sebastian Sonntag runs the research with. Its server is called the *relay* here, and its owner is Sebastian Sonntag.
+
 1. The relay owner creates an invite token on the **Swarm nodes** page and sends it to you. One token works for every machine.
 2. Start the node with `-e RCT_JOIN_TOKEN=rctswarm_...`, or paste the token on http://localhost:4191.
 3. The node makes its own id and secret and shows a short code. It stays **pending** until the owner approves it by hand.
 
 Before approval the node gets nothing. After approval it downloads the agent and connects, and **the relay owner can run shell commands in the container** (see [SECURITY.md](./SECURITY.md)). The relay sends it no project files or credentials.
+
+## Layout
+
+| Directory | For whom | Sandbox | Start |
+|---|---|---|---|
+| [`docker/`](./docker/) | You already use Docker | Locked-down container (`cap_drop: ALL`, `read_only`, no host mounts, no root) | `./docker/start.sh` |
+| [`mac/`](./mac/) | macOS **without Docker** (Apple silicon, macOS 26+) | Apple's `container`: a small virtual machine per container | One command, see [`mac/README.md`](./mac/README.md) |
+| [`linux/`](./linux/) | Linux **without Docker** | Rootless Podman, or a `krunvm` microVM (`KVM`) | One command, see [`linux/README.md`](./linux/README.md) |
+| [`windows/`](./windows/) | Windows **without Docker** | `wslc`, the container tool in Windows Subsystem for Linux | One command, see [`windows/README.md`](./windows/README.md) |
+| [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4191` only | Automatic |
 
 ## Auditability and security
 
