@@ -40,6 +40,12 @@ No Docker needed; an up-to-date Windows 11. Paste into **PowerShell**. If it ins
     Write-Host 'Restart the computer, then paste this command again.'
     return
   }
+  & $wslc ps -q | Out-Null
+  if ($LASTEXITCODE -ne 0) {
+    Write-Host 'Windows cannot start the container tool yet. Restart the computer, then paste this command again.'
+    Write-Host 'If you see this again after the restart, turn on virtualization (Intel VT-x or AMD SVM) in the BIOS settings of the computer.'
+    return
+  }
 
   & $wslc rm -f rct-node 2>$null | Out-Null
   if (Get-Command docker -ErrorAction SilentlyContinue) {
@@ -110,6 +116,7 @@ No Docker needed; an up-to-date Windows 11. Paste into **PowerShell**. If it ins
 | Part | What it does |
 |---|---|
 | `wsl --install`, `wsl --update` | Installs or updates Windows Subsystem for Linux if its container tool `wslc` is missing. Windows asks for permission. |
+| `ps -q` | Checks that the container tool works. Right after installing it needs a restart of the computer; it also needs virtualization to be on in the BIOS settings. |
 | `rm -f rct-node` | Removes an older copy of the node, if there is one. Its saved approval stays. |
 | `$settings` | Writes the settings file of `wslc`, **only if you have none**: at most three quarters of the memory, and no access from containers to services on your own computer. Applies to every `wslc` container. |
 | `run -d @options` | Starts the node in the background. |
