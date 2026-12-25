@@ -2,6 +2,8 @@
 
 Your computer is idle most of the day. With this program you can give its spare **computing power (processor and memory)** to the scientific research of **Sebastian Sonntag**, Tampere University.
 
+**You start it with one command, and it runs only as long as that command does.** Press Ctrl+C or close the window, and everything stops within about a minute. It never starts by itself, not even when the computer restarts.
+
 The research is done with AI agents: they form ideas, try to break them, and run simulations and checks that need a lot of computing. Your computer runs a part of that computing.
 
 ## Running our work on your computer is the whole point
