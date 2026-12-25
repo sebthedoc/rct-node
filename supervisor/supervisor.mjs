@@ -91,6 +91,7 @@ export function saveState(state, stateFile = STATE_FILE, statusFile = STATUS_FIL
       badVersionsCount: (state.badVersions || []).length,
       lastStatus: state.lastStatus,
       lastError: state.lastError || '',
+      work: state.enrollment === 'approved' ? state.work || null : null,
       lastCheckAt: state.lastCheckAt,
       enrollment: state.enrollment || null,
       code: state.code || null,
@@ -199,7 +200,7 @@ export async function checkIn(cfg, identity, info) {
   });
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || `Check-in refused: HTTP ${res.status}`);
-  return out.status;
+  return out;
 }
 
 /** What is known without asking anybody: never send the owner an empty card. */
@@ -352,7 +353,10 @@ function runLoop() {
     try {
       const cfg = readConfig();
       if (!cfg.serverUrl) return;
-      state.enrollment = await checkIn(cfg, identity, await localInfo(state.current));
+      const answer = await checkIn(cfg, identity, await localInfo(state.current));
+      state.enrollment = answer.status;
+      // What this node works for, in the relay's words: shown on the local page only.
+      state.work = answer.work && typeof answer.work === 'object' ? answer.work : null;
       state.lastError = '';
       if (state.enrollment !== 'approved') {
         await stopChild();

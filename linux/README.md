@@ -1,8 +1,28 @@
-# Linux (without the Docker daemon)
+# Linux without Docker
 
-This directory runs the same `rct-node` OCI image in a lightweight **microVM** on Linux **KVM** with `libkrun` / `krunvm`.
+## Podman (recommended)
 
-## Start and stop (KVM + krunvm)
+[Podman](https://podman.io) runs the same image without a service and without administrator rights. Install it with your package manager (`sudo apt install podman`, `sudo dnf install podman`, `sudo pacman -S podman` or `sudo zypper install podman`), then paste:
+
+```bash
+podman rm -f rct-node; podman run -d --pull always --name rct-node --restart unless-stopped \
+  --user 0:0 --cap-drop ALL --cap-add NET_ADMIN --cap-add SETUID --cap-add SETGID --cap-add SETPCAP --dns 1.1.1.1 --dns 8.8.8.8 \
+  --security-opt no-new-privileges:true --read-only --pids-limit 8192 \
+  --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
+  -p 127.0.0.1:4191:4191 \
+  -v rct-node-data:/data \
+  --entrypoint sh ghcr.io/sebthedoc/rct-node:latest -c 'iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT && ip6tables -A OUTPUT ! -o lo -j REJECT && exec setpriv --reuid=1000 --regid=1000 --clear-groups --inh-caps=-all --bounding-set=-all --no-new-privs tini -- /app/entrypoint.sh'
+```
+
+Give your invite with `-e RCT_JOIN_TOKEN=rctswarm_...` or on http://localhost:4191. The part after `-c` closes your home network before the node starts, see [SECURITY.md](../SECURITY.md).
+
+- **After restarting the computer**, paste the command again. The machine keeps its approval.
+- Pause and continue: `podman stop rct-node`, `podman start rct-node`
+- Remove everything: `podman rm -f rct-node; podman volume rm rct-node-data rct-node-work`
+
+## A microVM of its own (KVM + krunvm)
+
+The same image in a lightweight **microVM** with `libkrun` / `krunvm`. It does not close your home network.
 
 ```bash
 ./linux/start.sh          # starts the microVM and opens http://localhost:4191
@@ -15,21 +35,6 @@ This directory runs the same `rct-node` OCI image in a lightweight **microVM** o
 ```bash
 RCT_CPUS=8 RCT_MEM_MB=16384 ./linux/start.sh
 ```
-
-## If `/dev/kvm` is not available
-
-You can run the same image with **rootless Podman**, without a daemon:
-
-```bash
-podman run --rm -it \
-  --cap-drop=ALL --security-opt no-new-privileges \
-  --read-only --tmpfs /tmp:size=256m,noexec,nosuid -v rct-node-work:/workspace \
-  -p 127.0.0.1:4191:4191 \
-  -v rct-node-data:/data \
-  ghcr.io/sebthedoc/rct-node:latest
-```
-
-Or use the [`docker/`](../docker/) directory.
 
 ## Security check
 

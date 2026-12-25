@@ -7,13 +7,25 @@ A lightweight, isolated and fully transparent compute node that anyone can run o
 - **No AI subscription required** — a machine helps with CPU and RAM alone.
 - **Open and auditable** — every start script is small (~30–60 lines). See [SECURITY.md](./SECURITY.md).
 
+## Lend your computer to research
+
+Your idle computer can help science. With Remote Unlimited, AI agents do research: they form ideas, try to break them, and run simulations and checks that need a lot of computing. This repository is the part you run at home.
+
+**An example of what is done with it:** [*The Price of Being Right*](https://github.com/sebthedoc/the-price-of-being-right), an open work on why market prices can stay wrong for a long time although anyone who corrects them could gain. Its texts, proofs, programs and also its failures are public.
+
+**Want to take part?** Write to Sebastian Sonntag, Tampere University: [sebastian.sonntag@tuni.fi](mailto:sebastian.sonntag@tuni.fi). You get an invite with one command to paste, for Windows, macOS or Linux, with or without Docker.
+
+**You are credited.** Those who lend computing power are named in the acknowledgements of the research they helped, if they wish.
+
+While it runs, a page on your own computer shows what is being studied, how far it is, what runs at this moment and how much you have given. From the same page you can stop new work, pause everything at once, or limit the processor and memory it may use.
+
 ## Layout
 
 | Directory | For whom | Sandbox | Start |
 |---|---|---|---|
 | [`docker/`](./docker/) | You already use Docker | Locked-down container (`cap_drop: ALL`, `read_only`, no host mounts, no root) | `./docker/start.sh` |
 | [`mac/`](./mac/) | macOS **without Docker** (Apple silicon, macOS 26+) | Apple's `container`: a small virtual machine per container | One command, see [`mac/README.md`](./mac/README.md) |
-| [`linux/`](./linux/) | Linux **without the Docker daemon** | `krunvm` / `libkrun` microVM (`KVM`) or rootless Podman | `./linux/start.sh` |
+| [`linux/`](./linux/) | Linux **without Docker** | Rootless Podman, or a `krunvm` microVM (`KVM`) | One command, see [`linux/README.md`](./linux/README.md) |
 | [`windows/`](./windows/) | Windows **without Docker** | `wslc`, the container tool in Windows Subsystem for Linux | One command, see [`windows/README.md`](./windows/README.md) |
 | [`config-ui/`](./config-ui/) | Shared local admin page | Bound to `127.0.0.1:4191` only | Automatic |
 
@@ -35,9 +47,9 @@ Open **http://localhost:4191**. The multi-arch `amd64`+`arm64` image is built by
 
 ### From the repository / without Docker
 
-1. macOS and Windows: paste the command from [`mac/`](./mac/README.md) or [`windows/`](./windows/README.md). `docker/` and `linux/`: run the start script.
+1. macOS, Windows and Linux: paste the command from [`mac/`](./mac/README.md), [`windows/`](./windows/README.md) or [`linux/`](./linux/README.md). `docker/`: run the start script.
 2. Open **http://localhost:4191**.
-3. You see live CPU, RAM, load and disk usage, you can set up the connection and (if you want) sign in to your own AI subscriptions.
+3. The page shows the research, the load and its history, and every command that runs. There you can pause, set limits and change the connection.
 
 ## Joining
 

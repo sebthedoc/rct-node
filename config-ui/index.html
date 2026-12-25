@@ -3,297 +3,130 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Remote Unlimited Node</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0f1115;
-      --card: #171a21;
-      --border: #262b36;
-      --text: #e6e9ef;
-      --muted: #9aa3b2;
-      --accent: #4f8cff;
-      --ok: #34d399;
-      --warn: #fbbf24;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      padding: 24px 16px 48px;
-    }
-    .wrap { max-width: 780px; margin: 0 auto; display: grid; gap: 16px; }
-    h1 { margin: 0 0 4px; font-size: 22px; }
-    h2 { margin: 0 0 12px; font-size: 16px; }
-    p { margin: 0; color: var(--muted); font-size: 14px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 18px;
-    }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-    .metric {
-      background: #12151b;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-    .metric .label { font-size: 12px; color: var(--muted); }
-    .metric .value { font-size: 20px; font-weight: 600; margin-top: 2px; }
-    .metric .sub { font-size: 12px; color: var(--muted); }
-    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-    input {
-      width: 100%;
-      padding: 9px 11px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #101319;
-      color: var(--text);
-      font-size: 14px;
-      margin-bottom: 12px;
-    }
-    button {
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 9px 16px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button:hover { opacity: 0.92; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    .badge {
-      display: inline-block;
-      font-size: 12px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: #232834;
-      color: var(--muted);
-    }
-    .badge.ok { background: rgba(52,211,153,0.16); color: var(--ok); }
-    .badge.warn { background: rgba(251,191,36,0.16); color: var(--warn); }
-    .sub-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 0;
-      border-top: 1px solid var(--border);
-    }
-    .sub-row:first-of-type { border-top: none; }
-    code {
-      background: #101319;
-      border: 1px solid var(--border);
-      padding: 2px 6px;
-      border-radius: 6px;
-      font-size: 12px;
-      color: #cbd5e1;
-    }
-    .msg { font-size: 13px; color: var(--ok); margin-left: 10px; }
-  </style>
+  <title>Remote Unlimited on this computer</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
-  <div class="wrap">
-    <div>
-      <h1>Remote Unlimited Node</h1>
-      <p>Local admin page (this machine's <code>localhost</code> only). This machine dials out to Remote Unlimited and offers CPU and RAM.</p>
+  <header class="top">
+    <div class="wrap bar">
+      <img class="mark" src="/icon.svg" alt="" width="34" height="34" />
+      <div class="brand"><strong>Remote Unlimited</strong><span id="machine">This computer</span></div>
+      <span id="state" class="state" role="status">Connecting</span>
     </div>
 
-    <div class="card">
-      <h2>Resources now <span id="modeBadge" class="badge">…</span></h2>
-      <div class="grid" id="metrics">
-        <div class="metric"><div class="label">CPU</div><div class="value">–</div></div>
-        <div class="metric"><div class="label">Memory (RAM)</div><div class="value">–</div></div>
-        <div class="metric"><div class="label">Disk</div><div class="value">–</div></div>
-        <div class="metric"><div class="label">Load</div><div class="value">–</div></div>
+    <div class="wrap hero">
+      <div class="lead">
+        <h1 id="headline">Starting up</h1>
+        <p id="subline">The page fills in as soon as the node answers.</p>
+        <p id="codeBox" class="code" hidden>Your code is <b id="code"></b>. Send it to the person who invited you.</p>
+        <div id="controls" class="controls" hidden>
+          <button id="drain" class="big" type="button"><b>Don't start new work</b><span>What is running finishes first</span></button>
+          <button id="freeze" class="quiet" type="button"><b>Pause now</b><span>Freezes everything on the spot</span></button>
+          <button id="resume" class="big" type="button" hidden><b>Resume</b><span id="resumeHint"></span></button>
+        </div>
+        <p id="controlError" class="error" role="alert"></p>
       </div>
-      <p id="benchLine"></p>
-      <p id="hostLine"></p>
-      <p id="stopLine"></p>
-      <details>
-        <summary>Show this computer's own load and memory (optional, nothing to install)</summary>
-        <p>The container only sees its own sandbox. Paste the line for your system into a terminal on this computer and
-          leave it open: every 5 seconds it sends a few figures (cores, load, memory and disk space) to this page, and
-          nowhere else. The owner sees them, and no new work starts while this computer is busy. Stop it with Ctrl+C.</p>
-        <div id="hostCommands"></div>
-      </details>
+      <figure class="field">
+        <svg id="field" role="img" aria-label="Load of each processor core"></svg>
+        <figcaption id="fieldText"></figcaption>
+      </figure>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section aria-labelledby="researchTitle">
+      <h2 id="researchTitle">What your computer is working on</h2>
+      <div id="projects"></div>
+    </section>
+
+    <section aria-labelledby="loadTitle">
+      <div class="head">
+        <h2 id="loadTitle">How it has gone</h2>
+        <div class="tabs" role="group" aria-label="Period">
+          <button type="button" data-range="hour" aria-pressed="true">Last hour</button>
+          <button type="button" data-range="day" aria-pressed="false">Last day</button>
+        </div>
+      </div>
+      <div class="charts">
+        <figure class="chart wide" id="cpuChart"></figure>
+        <figure class="chart" id="memoryChart"></figure>
+        <figure class="chart" id="jobsChart"></figure>
+      </div>
+      <dl class="given" id="given"></dl>
+    </section>
+
+    <section aria-labelledby="jobsTitle">
+      <h2 id="jobsTitle">Running right now</h2>
+      <div id="jobs"></div>
+    </section>
+
+    <div class="pair">
+      <section aria-labelledby="limitsTitle">
+        <h2 id="limitsTitle">How much we may use</h2>
+        <div class="limit">
+          <label for="cores">Processor</label><output id="coresText" for="cores"></output>
+          <input id="cores" type="range" min="1" step="1" />
+          <p>Takes effect at once, also on work that is already running.</p>
+        </div>
+        <div class="limit">
+          <label for="memory">Memory</label><output id="memoryText" for="memory"></output>
+          <input id="memory" type="range" min="1" step="1" />
+          <p>New work starts only while it fits. Work that is already running keeps what it has.</p>
+        </div>
+      </section>
+      <section aria-labelledby="computerTitle">
+        <h2 id="computerTitle">This computer</h2>
+        <dl class="facts" id="facts"></dl>
+      </section>
     </div>
 
-    <div class="card">
-      <h2>Connection to Remote Unlimited</h2>
-      <p id="join" style="margin-bottom: 12px;">…</p>
-      <form id="cfgForm">
-        <label for="joinToken">Invite token <span id="tokenHint" class="badge">not set</span></label>
-        <input id="joinToken" type="password" placeholder="rctswarm_..." />
-        <label for="serverUrl">Relay address</label>
-        <input id="serverUrl" type="url" required placeholder="https://remote.quantitative.fi" />
-        <label for="label">Machine name</label>
-        <input id="label" type="text" placeholder="e.g. Alex-Desktop" />
-        <div class="row">
-          <div>
-            <label for="maxCpu">Optional CPU cap (%)</label>
-            <input id="maxCpu" type="number" min="10" max="100" placeholder="Empty = unlimited" />
-          </div>
-          <div>
-            <label for="maxRam">Optional RAM cap (MB)</label>
-            <input id="maxRam" type="number" min="512" placeholder="Empty = unlimited" />
-          </div>
+    <section aria-labelledby="howTitle" class="how">
+      <h2 id="howTitle">How this works</h2>
+      <div class="columns">
+        <div>
+          <h3>What you lend</h3>
+          <p>Processor time and memory that you are not using. The work runs in a closed container on your computer. When you use the computer yourself, no new work starts.</p>
         </div>
+        <div>
+          <h3>What we can reach</h3>
+          <p>Only the inside of the container and the internet. Your files, passwords and browser are not in it, and the command you pasted closes your home network from it. Inside the container the research group and its AI agents can run any command: you see each one above.</p>
+        </div>
+        <div>
+          <h3>How to stop</h3>
+          <p id="stopText"></p>
+        </div>
+      </div>
+    </section>
+
+    <details>
+      <summary>Connection and settings</summary>
+      <p id="join"></p>
+      <form id="settings">
+        <label>Name of this machine<input id="label" type="text" maxlength="80" /></label>
+        <label>New invite<input id="joinToken" type="password" placeholder="rctswarm_…" autocomplete="off" /></label>
+        <label>Address of Remote Unlimited<input id="serverUrl" type="url" required /></label>
         <button type="submit">Save settings</button>
-        <span id="saveMsg" class="msg"></span>
+        <span id="saved" role="status"></span>
       </form>
-    </div>
+      <h3>AI subscriptions</h3>
+      <p>Not needed. If you sign in to one inside the container, the research group can use it.</p>
+      <ul id="subs" class="plain"></ul>
+      <h3>Versions</h3>
+      <p id="versions"></p>
+    </details>
 
-    <div class="card">
-      <h2>AI subscriptions (optional)</h2>
-      <p style="margin-bottom: 10px;">
-        Sign in only to the services you already have. No subscription is required — the machine still helps with compute alone.
-      </p>
-      <div id="subs"></div>
-    </div>
+    <details id="hostHelp">
+      <summary>Show the whole computer's load</summary>
+      <p>The container sees only itself. The invite's command sends the computer's own figures here for as long as its window is open. If you started the node another way, paste the line for your system into a terminal and leave it open. Stop it with Ctrl+C.</p>
+      <div id="hostCommands"></div>
+    </details>
+  </main>
 
-    <div class="card">
-      <h2>Agent updates (A/B slots) <span id="supBadge" class="badge">…</span></h2>
-      <p id="supInfo">The updater lives in the read-only image; only the agent is updated, into slots with automatic rollback.</p>
-    </div>
-  </div>
-
-  <script>
-    async function load() {
-      const res = await fetch('/api/status');
-      const data = await res.json();
-      const { config, resources, subscriptions, supervisor } = data;
-      if (supervisor) {
-        const sb = document.getElementById('supBadge');
-        sb.textContent = supervisor.lastStatus || 'idle';
-        const code = supervisor.code ? ` This machine's code is ${supervisor.code}.` : '';
-        document.getElementById('join').textContent = ({
-          approved: 'Approved.' + code,
-          pending: 'Waiting for the owner to approve this machine.' + code,
-          rejected: 'The owner has not accepted this machine.' + code,
-        })[supervisor.enrollment] || ('Not joined yet.' + code + (supervisor.lastError ? ' ' + supervisor.lastError : ''));
-        sb.className = 'badge ' + (supervisor.lastStatus === 'healthy' ? 'ok' : (supervisor.lastStatus === 'rolled_back' ? 'warn' : ''));
-        document.getElementById('supInfo').textContent =
-          `Current: ${supervisor.current ? supervisor.current.slice(0, 12) : 'none yet'} · ` +
-          `Previous: ${supervisor.previous ? supervisor.previous.slice(0, 12) : '–'} · ` +
-          `Rejected versions: ${supervisor.badVersionsCount || 0}` +
-          (supervisor.lastError ? ` · Error: ${supervisor.lastError}` : '');
-      }
-
-      document.getElementById('modeBadge').textContent =
-        resources.mode === 'unlimited' ? 'Unlimited' : 'Limited';
-      document.getElementById('modeBadge').className =
-        'badge ' + (resources.mode === 'unlimited' ? 'ok' : 'warn');
-
-      const gb = (mb) => (mb / 1024).toFixed(1) + ' GB';
-      document.getElementById('metrics').innerHTML = `
-        <div class="metric">
-          <div class="label">CPU (${resources.cpu.cores} cores)</div>
-          <div class="value">${resources.cpu.usedPercent}%</div>
-          <div class="sub">${resources.cpu.configuredCapPercent ? 'Cap ' + resources.cpu.configuredCapPercent + '%' : 'No cap'}</div>
-        </div>
-        <div class="metric">
-          <div class="label">Memory (RAM)</div>
-          <div class="value">${resources.memory.usedPercent}%</div>
-          <div class="sub">${gb(resources.memory.usedMb)} / ${gb(resources.memory.totalMb)}</div>
-        </div>
-        <div class="metric">
-          <div class="label">Disk (updates every minute)</div>
-          <div class="value">${resources.disk ? resources.disk.freeGb + ' GB' : '–'}</div>
-          <div class="sub">${resources.disk ? 'free / ' + resources.disk.totalGb + ' GB · ours ' + resources.disk.ourUsedMb + ' MB' : 'not available'}</div>
-        </div>
-        <div class="metric">
-          <div class="label">Load avg</div>
-          <div class="value">${resources.cpu.loadAvg1m}</div>
-          <div class="sub">5m: ${resources.cpu.loadAvg5m} · 15m: ${resources.cpu.loadAvg15m}</div>
-        </div>
-      `;
-
-      const bench = resources.bench;
-      document.getElementById('benchLine').textContent = bench
-        ? `Measured speed: one core ${bench.single}, all cores ${bench.total} (M loops/s)${bench.gflops ? `, matrix math ${bench.gflops} GFLOPS` : ''}`
-        : 'Measuring speed…';
-      const host = resources.host;
-      document.getElementById('hostLine').textContent = host
-        ? `This computer${host.model ? ' (' + host.model.replace(/[<>&]/g, '') + ')' : ''}: ${host.busyCores} of ${host.cores} cores in use · ${gb(host.freeMb)} of ${gb(host.totalMb)} memory free`
-        : '';
-
-      document.getElementById('stopLine').textContent = data.stopsWithWindow
-        ? 'To stop, close the window where you pasted the command. The node stops within about a minute.' : '';
-
-      if (!document.getElementById('serverUrl').value) {
-        document.getElementById('serverUrl').value = config.serverUrl;
-        document.getElementById('label').value = config.label;
-        document.getElementById('maxCpu').value = config.maxCpuPercent ?? '';
-        document.getElementById('maxRam').value = config.maxRamMb ?? '';
-      }
-      const hint = document.getElementById('tokenHint');
-      hint.textContent = config.hasToken ? 'set ' + config.tokenHint : 'not set';
-      hint.className = 'badge ' + (config.hasToken ? 'ok' : 'warn');
-
-      document.getElementById('subs').innerHTML = subscriptions.map((s) => `
-        <div class="sub-row">
-          <div>
-            <strong>${s.name}</strong>
-            <div style="font-size:12px;color:#9aa3b2;margin-top:2px;"><code>${s.loginHint}</code></div>
-          </div>
-          <div>
-            <span class="badge ${s.signedIn ? 'ok' : ''}">
-              ${!s.installed ? 'Not installed' : (s.signedIn ? 'Signed in' : 'Not signed in')}
-            </span>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    document.getElementById('cfgForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const body = {
-        joinToken: document.getElementById('joinToken').value.trim(),
-        serverUrl: document.getElementById('serverUrl').value,
-        label: document.getElementById('label').value,
-        maxCpuPercent: document.getElementById('maxCpu').value,
-        maxRamMb: document.getElementById('maxRam').value,
-      };
-      const res = await fetch('/api/config', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const out = await res.json();
-      document.getElementById('joinToken').value = '';
-      if (out.ok && out.config) {
-        document.getElementById('serverUrl').value = out.config.serverUrl;
-        document.getElementById('label').value = out.config.label;
-      }
-      document.getElementById('saveMsg').textContent = out.ok ? 'Saved!' : ('Error: ' + out.error);
-      setTimeout(() => (document.getElementById('saveMsg').textContent = ''), 3000);
-      load();
-    });
-
-    fetch('/api/host-commands').then((r) => r.json()).then((commands) => {
-      for (const c of commands) {
-        const title = document.createElement('strong');
-        title.textContent = c.label;
-        const pre = document.createElement('pre');
-        pre.textContent = c.command;
-        pre.style.cssText = 'white-space:pre-wrap;word-break:break-all;font-size:11px;user-select:all';
-        document.getElementById('hostCommands').append(title, pre);
-      }
-    });
-    const refresh = () => load().catch(() => {
-      const badge = document.getElementById('modeBadge');
-      badge.textContent = 'Stopped';
-      badge.className = 'badge warn';
-    });
-    refresh();
-    setInterval(refresh, 5000);
-  </script>
+  <footer class="wrap">
+    <p>This page is served by your own computer and loads nothing from the internet. The code is open: <a href="https://github.com/sebthedoc/rct-node" rel="noopener noreferrer" target="_blank">github.com/sebthedoc/rct-node</a></p>
+  </footer>
+  <div id="tip" hidden></div>
+  <script src="/app.js" type="module"></script>
 </body>
 </html>

@@ -102,3 +102,4 @@ jobs:
           if docker exec -u 1000 rct-node curl -s -m 5 -o /dev/null "http://$gw:4978"; then echo "home network is open"; exit 1; fi
           docker exec -u 1000 rct-node curl -fsS -m 15 -o /dev/null https://github.com
           docker exec rct-node sh -c 'grep -H CapEff /proc/1/status; test "$(stat -c %u /proc/1)" = 1000; grep -q "CapEff:.0000000000000000" /proc/1/status; grep -q "CapBnd:.0000000000000000" /proc/1/status'
+          docker run --rm --tmpfs /tmp -v "$PWD/config-ui:/t:ro" --entrypoint node "${{ steps.meta.outputs.image }}:${{ github.sha }}" --test /t/test.mjs

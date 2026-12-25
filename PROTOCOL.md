@@ -10,6 +10,19 @@
 
 `resources` has the shape of `GET http://localhost:4191/api/resources` (measured at most every 5 seconds, disk once a minute) and `subscriptions` lists `{ id, name, installed, signedIn }`. The answer is `{ "status": "pending" | "approved" | "rejected" }`. The invite matters the first time, and again after the owner has deleted the machine: started again with an open invite, it asks to join as a new request.
 
+The answer to an **approved** node also says what it works for, which its own page shows (`work`):
+
+```json
+{ "status": "approved", "work": {
+  "projects": [ { "title": "", "summary": "", "now": "", "url": "https://...", "contact": "", "done": 12, "total": 40, "tokens": 48200000,
+    "jobs": { "done": 312, "running": 6, "queued": 84, "jobMs": 988000000 }, "here": { "done": 41, "running": 2, "queued": 0, "jobMs": 93000000 } } ],
+  "here": { "done": 41, "running": 2, "queued": 0, "jobMs": 93000000 } } }
+```
+
+`done`/`total` is the project's own measure of its present stage, `jobs` counts its jobs on all nodes, `here` those on this one, `jobMs` is their running time. The words are the ones the research group writes for lenders (`rct-swarm about`); the page shows them as text only and makes a link of an `https` address only.
+
+`resources.acceptingJobs` is `false` and `resources.state` is `draining` or `paused` while the owner of the computer has paused it; `swarm.poll` says the same in `stats.paused`. The relay then sends no new job.
+
 ## 2. After approval
 
 The node secret opens `GET /api/swarm/agent-bundle/version`, `GET /api/swarm/agent-bundle` and the agent WebSocket `/agent/ws` under the node's own id. The relay sends the node only `swarm.start` (`{ jobId, command, timeoutMs }`, 0 = no limit), `swarm.poll` (`{ jobs: [{ jobId, offset }] }` → new output and state), `swarm.cancel` and `swarm.forget`; the node refuses every other request. Jobs are detached and kept on the node's disk until the relay has read them.

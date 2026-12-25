@@ -8,7 +8,7 @@ The principle of this repository is **as little code as possible, easy to check*
 - **It does not use the host network** or open ports to the internet (only `127.0.0.1:4191` for the local admin page).
 - **It does not run as root** in the Docker container (`USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only` root filesystem, `pids_limit: 8192`).
 - **It blocks your home network under Docker Compose** (`sandbox_internal` is `internal: true`; all outbound traffic goes through `egress-proxy` and [`docker/egress-allowlist.txt`](./docker/egress-allowlist.txt)).
-- **It has no external npm dependencies** in the admin page (`config-ui/server.mjs` uses only Node.js built-in modules).
+- **It has no external npm dependencies** in the admin page (`config-ui/` uses only Node.js built-in modules).
 - **It does not require AI subscriptions** — a machine can share compute alone.
 
 ## What a node can do towards the relay
@@ -25,13 +25,25 @@ It is not a login, a pairing token or an API token: no sessions, projects, files
 
 ## What the relay owner can do on your machine
 
-**Once approved, the owner — and AI agents of the owner that they have given your machine to — can run any shell command inside your container**, several at once, and read the output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; nor, with Docker Compose or the commands in this repository for Docker, macOS and Windows, your home network (below). With `krunvm` and Podman (`linux/`) assume it can reach your home network. Stop the container to end it (`docker stop rct-node`).
+**Once approved, the owner — and AI agents of the owner that they have given your machine to — can run any shell command inside your container**, several at once, and read the output. A job starts in a throwaway folder under `/workspace`, but it runs as the same user as everything else in the container, so it **can read the `/data` volume, including any AI subscription you signed in to there**. Do not sign in to an account you would not let the owner use. It cannot reach your host's files; nor, with Docker Compose or the commands in this repository for Docker, Podman, macOS and Windows, your home network (below). With `krunvm` (`linux/start.sh`) assume it can reach your home network. Stop the container to end it (`docker stop rct-node`).
 
 The node also runs whatever agent the relay ships.
 
+## What you decide yourself
+
+The page at http://localhost:4191 carries these out on your computer ([`config-ui/jobs.mjs`](./config-ui/jobs.mjs)), without asking the relay:
+
+- **Don't start new work**: the agent refuses new jobs, the running ones finish.
+- **Pause now**: every process of every job is also frozen (`SIGSTOP`) and goes on when you resume. It keeps its memory meanwhile.
+- **Processor limit**: jobs are held to that many cores, also those already running (`taskset`). **Memory limit**: new jobs start only below it; a running one is not cut.
+
+These are meant for jobs that behave. A command written to get around them could; the certain ways are to stop the container and the container's own limits.
+
+The page also shows the full command of every running job. It loads nothing from the internet.
+
 ## Your home network is closed in the command itself
 
-The start commands for Docker, macOS and Windows do this, in plain sight, before the node starts:
+The start commands for Docker, Podman, macOS and Windows do this, in plain sight, before the node starts:
 
 ```sh
 iptables -A OUTPUT ! -o lo -m conntrack --ctstate NEW -d 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10 -j REJECT &&
@@ -55,7 +67,8 @@ docker exec -u 1000 rct-node sh -c "curl -s -m 5 -o /dev/null http://192.168.1.1
 |---|---|---|
 | **Docker Compose** ([`docker/`](./docker/)) | `internal: true` network + Squid egress allowlist (blocks the LAN and unlisted domains), `USER 1000:1000`, `cap_drop: ALL`, `no-new-privileges`, `read_only`, `pids_limit: 8192`, no bind mounts | Read `docker/docker-compose.yml`, `docker/squid.conf`, `docker/egress-allowlist.txt` |
 | **macOS** ([`mac/`](./mac/)) | Apple's `container`: a **virtual machine per container** with its own kernel, `USER 1000:1000`, no capabilities, read-only system, no host folders | Read the command in `mac/README.md` |
-| **Linux** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, separate kernel, no `--volume` flag) | Read `linux/start.sh` |
+| **Linux, Podman** ([`linux/`](./linux/)) | Rootless Podman: the container's root is your own unprivileged user, `USER 1000:1000`, no capabilities, read-only system, no host folders | Read the command in `linux/README.md` |
+| **Linux, microVM** ([`linux/`](./linux/)) | `krunvm` / `libkrun` **microVM** (`KVM`, separate kernel, no `--volume` flag) | Read `linux/start.sh` |
 | **Windows** ([`windows/`](./windows/)) | `wslc`: containers in a WSL virtual machine, `USER 1000:1000`, no capabilities, no host folders, `hostLoopback: none`. The system is not read-only (`wslc` has no such option) | Read the command in `windows/README.md` |
 
 ## Verifying where the image came from (supply chain)

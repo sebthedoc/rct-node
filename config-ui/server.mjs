@@ -5,6 +5,8 @@ import path from 'node:path';
 import { execFileSync, execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { benchmark } from './bench.mjs';
+import { createJobs, coresFor } from './jobs.mjs';
+import { createHistory } from './history.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.RCT_DATA_DIR || path.join(os.homedir(), '.rct-node');
@@ -55,9 +57,12 @@ function writeConfig(next) {
     label: String(next.label || '').trim(),
     maxCpuPercent: next.maxCpuPercent === null || next.maxCpuPercent === '' ? null : Number(next.maxCpuPercent),
     maxRamMb: next.maxRamMb === null || next.maxRamMb === '' ? null : Number(next.maxRamMb),
+    pause: ['drain', 'now'].includes(next.pause) ? next.pause : '',
     updatedAt: new Date().toISOString(),
   };
-  fs.writeFileSync(CONFIG_FILE, JSON.stringify(safe, null, 2), { mode: 0o600 });
+  // In one step: the agent reads it at any moment.
+  fs.writeFileSync(`${CONFIG_FILE}.tmp`, JSON.stringify(safe, null, 2), { mode: 0o600 });
+  fs.renameSync(`${CONFIG_FILE}.tmp`, CONFIG_FILE);
   return safe;
 }
 
@@ -69,6 +74,7 @@ function safePublicConfig(cfg) {
     label: cfg.label || os.hostname(),
     maxCpuPercent: cfg.maxCpuPercent ?? null,
     maxRamMb: cfg.maxRamMb ?? null,
+    pause: cfg.pause || '',
     updatedAt: cfg.updatedAt || null,
   };
 }
@@ -168,6 +174,9 @@ function readCpuUsagePercent() {
   return Math.max(0, Math.min(100, Math.round((1 - idleDelta / totalDelta) * 100)));
 }
 
+/** What the relay is told of the owner's pause. */
+const pauseState = (cfg) => ({ acceptingJobs: !cfg.pause, state: { drain: 'draining', now: 'paused' }[cfg.pause] || 'active' });
+
 let cachedResources = null;
 let cachedResourcesAt = 0;
 
@@ -176,6 +185,7 @@ function getResources(cfg) {
   if (cachedResources && now - cachedResourcesAt < TELEMETRY_INTERVAL_MS) {
     return {
       ...cachedResources,
+      ...pauseState(cfg),
       cpu: { ...cachedResources.cpu, configuredCapPercent: cfg.maxCpuPercent ?? null },
       memory: { ...cachedResources.memory, configuredCapMb: cfg.maxRamMb ?? null },
       mode: cfg.maxCpuPercent || cfg.maxRamMb || cachedResources.memory.cgroupLimited ? 'limited' : 'unlimited',
@@ -217,16 +227,14 @@ function getResources(cfg) {
     mode: cfg.maxCpuPercent || cfg.maxRamMb || cgroupMemLimitMb ? 'limited' : 'unlimited',
   };
   cachedResourcesAt = now;
-  return cachedResources;
+  return { ...cachedResources, ...pauseState(cfg) };
 }
 
+// Looked up once: the tools live in the image and change only with it.
+const found = new Map();
 function commandExists(bin) {
-  try {
-    execFileSync('which', [bin], { stdio: 'ignore', timeout: 1000 });
-    return true;
-  } catch {
-    return false;
-  }
+  if (!found.has(bin)) found.set(bin, (process.env.PATH || '').split(':').some((dir) => fs.existsSync(path.join(dir, bin))));
+  return found.get(bin);
 }
 
 function fileExists(...parts) {
@@ -333,6 +341,66 @@ if (process.env.RCT_STOP_WITH_WINDOW === '1') {
 
 const freshHost = () => (hostStats && Date.now() - hostStats.at < HOST_STATS_FRESH_MS ? hostStats : null);
 
+// ── The jobs, the owner's choices for them, and the charts ──────────────────
+
+const jobs = createJobs({
+  workspace: WORKSPACE_DIR,
+  choices: () => {
+    const cfg = readConfig();
+    return { pause: cfg.pause || '', cores: cfg.maxCpuPercent ? coresFor(os.availableParallelism(), cfg.maxCpuPercent) : 0 };
+  },
+});
+const history = createHistory(path.join(DATA_DIR, 'history.json'));
+
+/** CPU seconds this container has used: its own account, else (no cgroup) the whole system's. */
+function usedSeconds() {
+  try {
+    const usec = Number(fs.readFileSync('/sys/fs/cgroup/cpu.stat', 'utf8').match(/usage_usec (\d+)/)[1]);
+    return usec / 1e6;
+  } catch {
+    return os.cpus().reduce((sum, { times }) => sum + times.user + times.nice + times.sys + times.irq, 0) / 1000;
+  }
+}
+
+/** Memory in use by programs, without the cache the system gives back when asked. */
+function memoryUsedMb() {
+  try {
+    const field = (name) => Number(fs.readFileSync('/proc/meminfo', 'utf8').match(new RegExp(`^${name}:\\s+(\\d+)`, 'm'))[1]);
+    return Math.round((field('MemTotal') - field('MemAvailable')) / 1024);
+  } catch {
+    return Math.round((os.totalmem() - os.freemem()) / 1048576);
+  }
+}
+
+let coreLoad = []; // 0–1 per core, for the picture at the top of the page
+let coreTimes = os.cpus().map((c) => c.times);
+let sampledAt = Date.now();
+let usedBefore = usedSeconds();
+let live = { ours: 0, memoryMb: memoryUsedMb() };
+
+function takeSample() {
+  const now = Date.now();
+  const used = usedSeconds();
+  const seconds = Math.max(0, used - usedBefore);
+  const ours = Math.min(os.availableParallelism(), seconds / Math.max(0.001, (now - sampledAt) / 1000));
+  const times = os.cpus().map((c) => c.times);
+  coreLoad = times.map((t, i) => {
+    const before = coreTimes[i] || t;
+    const total = Object.keys(t).reduce((sum, k) => sum + t[k] - before[k], 0);
+    return total > 0 ? Math.round((1 - (t.idle - before.idle) / total) * 100) / 100 : 0;
+  });
+  coreTimes = times;
+  sampledAt = now;
+  usedBefore = used;
+  const host = freshHost();
+  live = { ours: Math.round(ours * 100) / 100, memoryMb: memoryUsedMb() };
+  history.add({ t: now, ...live, host: host ? host.busyCores : null, jobs: jobs.list().length }, seconds);
+}
+
+const attempt = (what) => () => { try { what(); } catch (err) { console.warn(`[rct-node] ${err.message}`); } };
+setInterval(attempt(jobs.scan), 1000);
+setInterval(attempt(takeSample), 3000);
+
 function getSupervisorStatus() {
   try {
     return JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'agent', 'supervisor-status.json'), 'utf8'));
@@ -376,6 +444,15 @@ function isLocalRequest(req) {
   return String(req.headers['content-type'] || '').startsWith('application/json');
 }
 
+const PAGE_FILES = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/icon.svg': ['icon.svg', 'image/svg+xml'],
+  '/font.woff2': ['fonts/PlusJakartaSans.woff2', 'font/woff2'],
+};
+
 const server = http.createServer(async (req, res) => {
   // This page has no sign-in, so it answers only to a browser that addressed it
   // as this machine (no DNS rebinding) and takes changes only from itself: a
@@ -391,6 +468,9 @@ const server = http.createServer(async (req, res) => {
       subscriptions: getSubscriptions(),
       supervisor: getSupervisorStatus(),
       versions: getVersions(),
+      live: { ...live, cores: coreLoad },
+      jobs: jobs.list(),
+      totals: history.totals(),
       stopsWithWindow: process.env.RCT_STOP_WITH_WINDOW === '1',
     });
   }
@@ -417,6 +497,37 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (req.method === 'GET' && url.pathname === '/api/history') {
+    return sendJson(res, 200, { points: history.points(url.searchParams.get('range')) });
+  }
+
+  // The buttons and sliders: a pause and the ceilings, in force at once.
+  if (req.method === 'POST' && url.pathname === '/api/control') {
+    try {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      const cfg = readConfig();
+      const next = { ...cfg };
+      if (body.pause !== undefined) {
+        if (!['', 'drain', 'now'].includes(body.pause)) throw new Error('pause is "", "drain" or "now"');
+        next.pause = body.pause;
+      }
+      const cores = os.availableParallelism();
+      if (body.cores !== undefined) {
+        const n = Math.round(Number(body.cores));
+        next.maxCpuPercent = n >= 1 && n < cores ? Math.ceil((n / cores) * 100) : null;
+      }
+      if (body.memoryMb !== undefined) {
+        const n = Math.round(Number(body.memoryMb));
+        next.maxRamMb = n >= 256 && n < getResources(cfg).memory.totalMb ? n : null;
+      }
+      const saved = writeConfig(next);
+      jobs.scan();
+      return sendJson(res, 200, { ok: true, config: safePublicConfig(saved) });
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+  }
+
   if (req.method === 'POST' && url.pathname === '/api/config') {
     try {
       const raw = await readBody(req);
@@ -430,6 +541,7 @@ const server = http.createServer(async (req, res) => {
         serverUrl: joined?.serverUrl ?? body.serverUrl ?? current.serverUrl,
         token: joined?.token ?? current.token,
         label: joined?.label || (body.label ?? current.label),
+        pause: current.pause,
         maxCpuPercent: body.maxCpuPercent === undefined ? current.maxCpuPercent : body.maxCpuPercent,
         maxRamMb: body.maxRamMb === undefined ? current.maxRamMb : body.maxRamMb,
       });
@@ -439,10 +551,17 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
-  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-    const html = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(html);
+  const file = req.method === 'GET' && PAGE_FILES[url.pathname];
+  if (file) {
+    res.writeHead(200, {
+      'content-type': file[1],
+      'cache-control': 'no-cache',
+      // Nothing from outside: the page works for a lender who trusts only this computer.
+      'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+    });
+    return res.end(fs.readFileSync(path.join(__dirname, file[0])));
   }
 
   sendJson(res, 404, { error: 'Not found' });

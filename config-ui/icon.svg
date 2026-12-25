@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Remote Unlimited">
+  <!-- Source mark for browser, iOS and Android: three floating planes, one orb. -->
+  <defs>
+    <linearGradient id="plane" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="#f4fdff"/><stop offset=".48" stop-color="#a6dbff"/><stop offset="1" stop-color="#6c82ff"/></linearGradient>
+    <linearGradient id="orb" x1=".2" y1="0" x2=".78" y2="1"><stop stop-color="#fffaff"/><stop offset=".42" stop-color="#d5c6ff"/><stop offset="1" stop-color="#9176ff"/></linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="9"/></filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#4b0096"/>
+  <g fill="none" stroke="#8de5ff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M86 348 256 265 426 348 256 431Z" fill="url(#plane)" fill-opacity=".78" stroke-width="11"/>
+    <path d="M132 260 256 200 380 260 256 320Z" fill="url(#plane)" fill-opacity=".84" stroke-width="10"/>
+    <path d="M174 180 256 141 338 180 256 219Z" fill="url(#plane)" fill-opacity=".94" stroke-width="9"/>
+  </g>
+  <circle cx="256" cy="112" r="42" fill="#cbb8ff" opacity=".42" filter="url(#glow)"/>
+  <circle cx="256" cy="112" r="35" fill="url(#orb)" stroke="#fff" stroke-opacity=".9" stroke-width="5"/>
+</svg>
